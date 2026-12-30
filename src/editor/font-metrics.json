@@ -1,0 +1,250 @@
+{
+  "faces": [
+    {
+      "aliases": [
+        "HCRDotum",
+        "함초롬돋움"
+      ],
+      "family": "HCR Dotum",
+      "hheaAscent": 1070,
+      "hheaDescent": -230,
+      "os2Sha256": "74ca344389728d6fded849c6521b35f4f2eb161d156ba64c3236db894eefe4e8",
+      "postScriptName": "HCRDotum",
+      "sourcePath": "public/fonts/hamchorom/HCRDotum.ttf",
+      "style": "normal",
+      "typoAscent": 830,
+      "typoDescent": -170,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "HCRDotum",
+        "함초롬돋움"
+      ],
+      "family": "HCR Dotum",
+      "hheaAscent": 1070,
+      "hheaDescent": -230,
+      "os2Sha256": "a92e3c50ed3691c138be01d6fcd4ff1e4ec8fd5c7dd472b94bb11cfefa5099f0",
+      "postScriptName": "HCRDotum-Bold",
+      "sourcePath": "public/fonts/hamchorom/HCRDotum-Bold.ttf",
+      "style": "normal",
+      "typoAscent": 830,
+      "typoDescent": -170,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "HCRBatang",
+        "함초롬바탕"
+      ],
+      "family": "HCR Batang",
+      "hheaAscent": 1070,
+      "hheaDescent": -230,
+      "os2Sha256": "414eea6cb746a56108c541b74460c5c64cd91722cba4603450dba0c95838886e",
+      "postScriptName": "HCRBatang",
+      "sourcePath": "public/fonts/hamchorom/HCRBatang.ttf",
+      "style": "normal",
+      "typoAscent": 830,
+      "typoDescent": -170,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "HCRBatang",
+        "함초롬바탕"
+      ],
+      "family": "HCR Batang",
+      "hheaAscent": 1070,
+      "hheaDescent": -230,
+      "os2Sha256": "043c23616b8aca87436b305d2bf151dd246a0b7d7db432b8b771014520cf2a5e",
+      "postScriptName": "HCRBatang-Bold",
+      "sourcePath": "public/fonts/hamchorom/HCRBatang-Bold.ttf",
+      "style": "normal",
+      "typoAscent": 830,
+      "typoDescent": -170,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "Apple SD Gothic Neo",
+        "AppleSDGothicNeo-Regular"
+      ],
+      "family": "Apple SD Gothic Neo",
+      "hheaAscent": 900,
+      "hheaDescent": -300,
+      "os2Sha256": "57362e9658188571382a84d3532f432861af66156f60d0072898ac12bd77f565",
+      "postScriptName": "AppleSDGothicNeo-Regular",
+      "sourcePath": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+      "style": "normal",
+      "typoAscent": 900,
+      "typoDescent": -300,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "Apple SD Gothic Neo",
+        "AppleSDGothicNeo-Regular"
+      ],
+      "family": "Apple SD Gothic Neo",
+      "hheaAscent": 900,
+      "hheaDescent": -300,
+      "os2Sha256": "89647d0213df0b3a7fbfd7b6fb1fa351a2168492dbacd0291f8e41a6617e2a4d",
+      "postScriptName": "AppleSDGothicNeo-Bold",
+      "sourcePath": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+      "style": "normal",
+      "typoAscent": 900,
+      "typoDescent": -300,
+      "typoLineGap": 0,
+      "unitsPerEm": 1000,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "Arial"
+      ],
+      "family": "Arial",
+      "hheaAscent": 1854,
+      "hheaDescent": -434,
+      "os2Sha256": "008b2c87412caa634bdc2d3cd420cf8a21d5c605cc91584ed1857de2f5952b04",
+      "postScriptName": "ArialMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Arial.ttf",
+      "style": "normal",
+      "typoAscent": 1491,
+      "typoDescent": -431,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "Arial"
+      ],
+      "family": "Arial",
+      "hheaAscent": 1854,
+      "hheaDescent": -434,
+      "os2Sha256": "457a900600348ede63ddc18a87d5d8655ef8f9a741abff242406912c54cbd6b0",
+      "postScriptName": "Arial-BoldMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+      "style": "normal",
+      "typoAscent": 1491,
+      "typoDescent": -431,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "Arial"
+      ],
+      "family": "Arial",
+      "hheaAscent": 1854,
+      "hheaDescent": -434,
+      "os2Sha256": "6d82d0475b91fd0a7d005dbeef61e1efe33f6c5a91454f5a7d6650574777120a",
+      "postScriptName": "Arial-ItalicMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Arial Italic.ttf",
+      "style": "italic",
+      "typoAscent": 1491,
+      "typoDescent": -425,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "Arial"
+      ],
+      "family": "Arial",
+      "hheaAscent": 1854,
+      "hheaDescent": -434,
+      "os2Sha256": "af0049f85ed19bae340aaa8068f0915a3f3926a57e80a92cbe2986b1d9882ad2",
+      "postScriptName": "Arial-BoldItalicMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Arial Bold Italic.ttf",
+      "style": "italic",
+      "typoAscent": 1491,
+      "typoDescent": -431,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "Times New Roman"
+      ],
+      "family": "Times New Roman",
+      "hheaAscent": 1825,
+      "hheaDescent": -443,
+      "os2Sha256": "397a26ab1a9ac781fd2643ef794db56cdaa789049d6dc7a3b545c6b5d9a996a3",
+      "postScriptName": "TimesNewRomanPSMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
+      "style": "normal",
+      "typoAscent": 1420,
+      "typoDescent": -442,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "Times New Roman"
+      ],
+      "family": "Times New Roman",
+      "hheaAscent": 1825,
+      "hheaDescent": -443,
+      "os2Sha256": "27605a37e8db9b126d2fbc5e46280430e3665d114358d74048ad4eef504094e1",
+      "postScriptName": "TimesNewRomanPS-BoldMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+      "style": "normal",
+      "typoAscent": 1387,
+      "typoDescent": -442,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 700
+    },
+    {
+      "aliases": [
+        "Times New Roman"
+      ],
+      "family": "Times New Roman",
+      "hheaAscent": 1825,
+      "hheaDescent": -443,
+      "os2Sha256": "ebf2f8fe53da7e42dfa3ad4b69cbdfb6859a7617f05b7e2558c9b2d802dfc6cd",
+      "postScriptName": "TimesNewRomanPS-ItalicMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
+      "style": "italic",
+      "typoAscent": 1422,
+      "typoDescent": -442,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 400
+    },
+    {
+      "aliases": [
+        "Times New Roman"
+      ],
+      "family": "Times New Roman",
+      "hheaAscent": 1825,
+      "hheaDescent": -443,
+      "os2Sha256": "96b5953ca0e1eaed3e51a2b1c9890a49e4e5f586f382b1b20cdea2907048a249",
+      "postScriptName": "TimesNewRomanPS-BoldItalicMT",
+      "sourcePath": "/System/Library/Fonts/Supplemental/Times New Roman Bold Italic.ttf",
+      "style": "italic",
+      "typoAscent": 1387,
+      "typoDescent": -442,
+      "typoLineGap": 307,
+      "unitsPerEm": 2048,
+      "weight": 700
+    }
+  ],
+  "platform": "macOS",
+  "provenance": "Hamchorom: original official HancomFont.zip SFNT head/hhea/OS2 numeric metadata. Other families: public CoreText. Original font files and conditions: public/fonts/hamchorom/manifest.json and NOTICE.txt."
+}

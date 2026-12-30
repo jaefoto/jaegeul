@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="tile"><path d="M100 325C100 160 160 100 325 100H699C864 100 924 160 924 325V699C924 864 864 924 699 924H325C160 924 100 864 100 699Z"/></clipPath>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-opacity=".28"/></filter>
+    <linearGradient id="back" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55BDFF"/><stop offset="1" stop-color="#1787E6"/></linearGradient>
+    <linearGradient id="left" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#B4DEFF"/><stop offset=".45" stop-color="#fff"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7CC5FC"/><stop offset=".6" stop-color="#D6EDFF"/></linearGradient>
+  </defs>
+  <path d="M100 325C100 160 160 100 325 100H699C864 100 924 160 924 325V699C924 864 864 924 699 924H325C160 924 100 864 100 699Z" fill="#1787E6" filter="url(#shadow)"/>
+  <g clip-path="url(#tile)">
+    <path d="M0 0H1024V1024H0Z" fill="url(#back)"/>
+    <path d="M470 470L576 420L770 738H640Z" fill="url(#right)"/>
+    <path d="M462 382H588C580 540 500 672 372 750L272 668C392 596 452 500 462 382Z" fill="url(#left)"/>
+    <path d="M286 286H738V392H286Z" fill="#fff"/>
+  </g>
+</svg>

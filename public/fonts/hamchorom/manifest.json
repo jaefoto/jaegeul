@@ -1,0 +1,71 @@
+{
+  "source": "https://cdn.hancom.com/pds/docs/HancomFont.zip",
+  "downloadCenter": "https://www.hancom.com/support/downloadCenter/download",
+  "faq": "https://www.hancom.com/support/faqCenter/faq/detail/2427",
+  "zipSha256": "8a765efa1adce53a2472bd6511d61276ab60a28b1e2ab4527a361a55596c451c",
+  "version": "2.120 Build 20170407",
+  "copyright": "Copyright (c) 2010-2017 Hancom INC(HNC). All rights reserved.",
+  "scope": "Unmodified official font files for this free noncommercial local application distribution. Font files are not MIT licensed. Commercial redistribution permission is not asserted.",
+  "files": [
+    {
+      "file": "HCRBatang-Bold.ttf",
+      "bytes": 30691188,
+      "sha256": "a909967a50b2b15887ae21cfcc14d26301dad65219b5d6c18b3b02128151d784",
+      "postScriptName": "HCRBatang-Bold",
+      "metrics": {
+        "unitsPerEm": 1000,
+        "typoAscent": 830,
+        "typoDescent": -170,
+        "typoLineGap": 0,
+        "hheaAscent": 1070,
+        "hheaDescent": -230
+      },
+      "os2Sha256": "043c23616b8aca87436b305d2bf151dd246a0b7d7db432b8b771014520cf2a5e"
+    },
+    {
+      "file": "HCRBatang.ttf",
+      "bytes": 28412448,
+      "sha256": "e75fc81fb6def106ede5917620ba7321eeb59690f52c87ec8c53796058928f15",
+      "postScriptName": "HCRBatang",
+      "metrics": {
+        "unitsPerEm": 1000,
+        "typoAscent": 830,
+        "typoDescent": -170,
+        "typoLineGap": 0,
+        "hheaAscent": 1070,
+        "hheaDescent": -230
+      },
+      "os2Sha256": "414eea6cb746a56108c541b74460c5c64cd91722cba4603450dba0c95838886e"
+    },
+    {
+      "file": "HCRDotum-Bold.ttf",
+      "bytes": 31080780,
+      "sha256": "df62947a1d0818046d03d653fbbb83008b86f91f159223edc6e200c19d7f11cc",
+      "postScriptName": "HCRDotum-Bold",
+      "metrics": {
+        "unitsPerEm": 1000,
+        "typoAscent": 830,
+        "typoDescent": -170,
+        "typoLineGap": 0,
+        "hheaAscent": 1070,
+        "hheaDescent": -230
+      },
+      "os2Sha256": "a92e3c50ed3691c138be01d6fcd4ff1e4ec8fd5c7dd472b94bb11cfefa5099f0"
+    },
+    {
+      "file": "HCRDotum.ttf",
+      "bytes": 22252868,
+      "sha256": "10f02ebcea0d13f62094268894736f1f6f381913bc6d467f6ed784619a020b5d",
+      "postScriptName": "HCRDotum",
+      "metrics": {
+        "unitsPerEm": 1000,
+        "typoAscent": 830,
+        "typoDescent": -170,
+        "typoLineGap": 0,
+        "hheaAscent": 1070,
+        "hheaDescent": -230
+      },
+      "os2Sha256": "74ca344389728d6fded849c6521b35f4f2eb161d156ba64c3236db894eefe4e8"
+    }
+  ]
+}

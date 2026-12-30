@@ -1,0 +1,13 @@
+{
+  "editor": "재글",
+  "name": "재글",
+  "copyright": "jaefoto",
+  "repository": "jaefoto/jaegeul",
+  "bundleId": "io.github.jaefoto.jaegeul",
+  "macSigningIdentity": "-",
+  "icons": {
+    "mac": "electron/jaecom.icns",
+    "png": "electron/jaecom.png",
+    "web": "public/assets/jaecom-icon.png"
+  }
+}

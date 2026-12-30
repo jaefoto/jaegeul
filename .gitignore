@@ -1,0 +1,17 @@
+node_modules/
+dist/
+release/
+artifacts/
+test-results/
+playwright-report/
+.package-stage-*/
+.DS_Store
+*.log
+.env
+.env.*
+/public/fonts/hamchorom/*.ttf
+/tools/dmg-layout-venv
+native/*.node
+native/.build*/
+native/.headers/
+__pycache__/

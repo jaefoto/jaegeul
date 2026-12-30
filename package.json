@@ -1,0 +1,62 @@
+{
+  "name": "jaegeul",
+  "productName": "재글",
+  "version": "1.0.0",
+  "private": true,
+  "description": "한글 문서(HWPX·HWP)를 열고 고치는 Mac용 문서 편집기",
+  "author": "jaefoto",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build-window-controls.mjs && tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "electron": "electron .",
+    "package": "node scripts/package.mjs",
+    "installer": "node scripts/create-installer.mjs",
+    "fonts": "node scripts/fetch-fonts.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "~3.32.0",
+    "@tiptap/extension-character-count": "~3.32.0",
+    "@tiptap/extension-image": "~3.32.0",
+    "@tiptap/extension-placeholder": "~3.32.0",
+    "@tiptap/extension-table": "~3.32.0",
+    "@tiptap/extension-text-align": "~3.32.0",
+    "@tiptap/extension-text-style": "~3.32.0",
+    "@tiptap/react": "~3.32.0",
+    "@tiptap/starter-kit": "~3.32.0",
+    "@xmldom/xmldom": "^0.8.11",
+    "cfb": "1.2.2",
+    "fflate": "^0.8.3",
+    "hwp-convert": "1.13.0",
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@playwright/test": "^1.56.1",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^44.7.2",
+    "jsdom": "^27.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jaefoto/jaegeul.git"
+  },
+  "engines": {
+    "node": ">=22.15"
+  }
+}

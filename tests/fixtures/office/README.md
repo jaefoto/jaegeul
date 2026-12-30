@@ -1,0 +1,2 @@
+Synthetic blank A4 PDFs generated with pypdf PdfWriter.add_blank_page and encrypt. encrypted.pdf requires a test password; owner-protected.pdf opens with an empty user password but retains encryption. They contain no user data.
+editable-korean.pdf is a synthetic two-page ReportLab PDF using the standard HYSMyeongJo-Medium CID font with an external Korean CMap, to exercise bundled offline CJK text extraction. Text: 한글 문서 가져오기 / 두 번째 줄 / 다음 쪽 편집.
