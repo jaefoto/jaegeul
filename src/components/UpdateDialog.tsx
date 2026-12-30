@@ -17,7 +17,7 @@ function releaseDay(date?: string) {
 // Read aloud, a version ends in 이, 사, 오 or 구 (no final consonant) or in a digit that has one.
 const subject = (version: string) => /[2459]$/.test(version) ? '가' : '이';
 
-function byTopic({ notes, topics }: UpdateEntry) {
+export function byTopic({ notes, topics }: UpdateEntry) {
   const groups = new Map<string, string[]>();
   notes.forEach((note, index) => {
     const topic = topics?.[index] ?? '';
@@ -25,21 +25,12 @@ function byTopic({ notes, topics }: UpdateEntry) {
   });
   return [...groups];
 }
-const Notes = ({ notes }: { notes: string[] }) => <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>;
+export const Notes = ({ notes }: { notes: string[] }) => <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>;
 
-export function UpdateDialog() {
+// 문서 위에 창을 띄운다. close는 창을 닫고 보던 곳으로 초점을 돌려준다.
+export function useModal(content: unknown) {
   const dialog = useRef<HTMLDialogElement>(null);
   const previous = useRef<HTMLElement | null>(null);
-  const [update, setUpdate] = useState<UpdatePrompt | null>(null);
-  useEffect(() => {
-    const bridge = window.hancraft;
-    if (!bridge?.takeUpdatePrompt) return;
-    let live = true;
-    const take = () => { bridge.takeUpdatePrompt!().then(next => { if (live) setUpdate(next); }).catch(() => {}); };
-    const unsubscribe = bridge.onUpdateAvailable?.(take);
-    take();
-    return () => { live = false; unsubscribe?.(); };
-  }, []);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element || element.open) return;
@@ -54,7 +45,29 @@ export function UpdateDialog() {
     }, 0);
     window.addEventListener('blur', keepFocus);
     return () => window.removeEventListener('blur', keepFocus);
-  }, [update]);
+  }, [content]);
+  function close() {
+    dialog.current?.close();
+    // 화면을 다시 불러오면 알림을 연 뒤에 편집 프레임이 준비될 수 있습니다.
+    const target = previous.current;
+    if (target?.isConnected && target !== document.body) target.focus();
+    else document.querySelector<HTMLIFrameElement>('.rhwp-area iframe')?.focus();
+  }
+  return { dialog, close };
+}
+
+export function UpdateDialog() {
+  const [update, setUpdate] = useState<UpdatePrompt | null>(null);
+  useEffect(() => {
+    const bridge = window.hancraft;
+    if (!bridge?.takeUpdatePrompt) return;
+    let live = true;
+    const take = () => { bridge.takeUpdatePrompt!().then(next => { if (live) setUpdate(next); }).catch(() => {}); };
+    const unsubscribe = bridge.onUpdateAvailable?.(take);
+    take();
+    return () => { live = false; unsubscribe?.(); };
+  }, []);
+  const { dialog, close } = useModal(update);
   if (!update) return null;
   const { id, version, currentVersion, entries: [latest, ...older] } = update;
   const day = releaseDay(latest.date);
@@ -62,11 +75,7 @@ export function UpdateDialog() {
     .filter(entry => entry.notes.length);
   const count = rest.reduce((sum, entry) => sum + entry.notes.length, 0);
   function answer(accepted: boolean) {
-    dialog.current?.close();
-    // 화면을 다시 불러오면 알림을 연 뒤에 편집 프레임이 준비될 수 있습니다.
-    const target = previous.current;
-    if (target?.isConnected && target !== document.body) target.focus();
-    else document.querySelector<HTMLIFrameElement>('.rhwp-area iframe')?.focus();
+    close();
     setUpdate(null);
     window.hancraft?.answerUpdate?.(id, accepted).catch(() => {});
   }
