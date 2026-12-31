@@ -1,7 +1,7 @@
 {
   "name": "jaegeul",
   "productName": "재글",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "한글 문서(HWPX·HWP)를 열고 고치는 Mac용 문서 편집기",
   "author": "jaefoto",

@@ -1,4 +1,4 @@
-export const updaterVersion = '1.2.1';
+export const updaterVersion = '1.2.2';
 
 /** Keep native packaging as the default; universal is an explicit macOS target. */
 export function packageArchitecture(requested, platform = process.platform, current = process.arch) {

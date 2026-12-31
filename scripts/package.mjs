@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packageArchitecture } from './package-options.mjs';
+import { packageArchitecture, updaterVersion } from './package-options.mjs';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,6 +31,7 @@ const productName = product.name;
 const signingIdentity = process.env.HANCRAFT_MAC_SIGNING_IDENTITY || product.macSigningIdentity;
 const packageName = process.platform === 'darwin' ? product.editor : productName;
 const releaseDirectory = path.join(root, 'release', 'versions', metadata.version);
+const updaterApp = path.join(root, 'release/updater', updaterVersion, '재글 업데이트/재글 업데이트.app');
 const destination = path.join(releaseDirectory, `${productName}-${process.platform}-${architecture}`);
 const generatedDestination = path.join(releaseDirectory, `${packageName}-${process.platform}-${architecture}`);
 async function requireUnused(target) {
@@ -60,6 +61,10 @@ for (const [dependencyPath, info] of Object.entries(lock.packages)) {
 if (process.platform === 'darwin') {
   const { buildWindowControls } = await import('./build-window-controls.mjs');
   await buildWindowControls();
+  if (!(await stat(updaterApp).catch(() => null))) {
+    const built = spawnSync(process.execPath, [path.join(root, 'scripts/build-updater.mjs')], { cwd: root, stdio: 'inherit' });
+    if (built.status !== 0) throw new Error('Updater build failed');
+  }
 }
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage);
@@ -84,6 +89,8 @@ try {
     await cp(path.join(root, 'native/window-controls.node'), path.join(stage, 'native/window-controls.node'));
   }
   await mkdir(path.join(stage, 'electron'));
+  await mkdir(path.join(stage, 'updater'));
+  await cp(path.join(root, 'updater/update-config.json'), path.join(stage, 'updater/update-config.json'));
   for (const name of (await readdir(path.join(root, 'electron'))).filter(name => name.endsWith('.cjs') || name === 'webfonts.json')) {
     await cp(path.join(root, 'electron', name), path.join(stage, 'electron', name));
   }
@@ -149,6 +156,8 @@ try {
       // 앱만 옮겨도 고지가 함께 가도록 앱 안에도 넣는다.
       await cp(path.join(finalDestination, 'LICENSE'), path.join(bundledApp, 'Contents/Resources/LICENSE.electron.txt'));
       await cp(path.join(finalDestination, 'LICENSES.chromium.html'), path.join(bundledApp, 'Contents/Resources/LICENSES.chromium.html'));
+      // Keep the online updater available even if the user deletes the downloaded installer.
+      await cp(updaterApp, path.join(bundledApp, 'Contents/Resources/JaegeulUpdater.app'), { recursive: true, dereference: false });
       // 빌드한 사람의 폴더 경로가 배포본에 섞여 나가지 않게 한다. ASAR는 압축하지 않으므로 그대로 찾을 수 있다.
       for (const name of await readdir(path.join(bundledApp, 'Contents/Resources'), { recursive: true })) {
         if (/\.(asar|node)$/.test(name) && (await stat(path.join(bundledApp, 'Contents/Resources', name))).isFile()

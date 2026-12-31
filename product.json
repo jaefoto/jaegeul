@@ -5,6 +5,7 @@
   "repository": "jaefoto/jaegeul",
   "feedbackUrl": "https://jaegeul.kro.kr/feedback",
   "bundleId": "io.github.jaefoto.jaegeul",
+  "updaterBundleId": "io.github.jaefoto.jaegeul.updater",
   "macSigningIdentity": "-",
   "icons": {
     "mac": "electron/jaecom.icns",

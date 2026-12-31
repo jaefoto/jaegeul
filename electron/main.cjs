@@ -1,6 +1,6 @@
 'use strict';
 const product = require('../product.json');
-const { app, BrowserWindow, dialog, ipcMain, Menu, session, net, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, net } = require('electron');
 const fs = require('node:fs/promises');
 const { Buffer } = require('node:buffer');
 const { createHash } = require('node:crypto');
@@ -13,7 +13,7 @@ const { buildMenuTemplate } = require('./menu.cjs');
 const { getInstalledFonts } = require('./font-catalog.cjs');
 const { installWindowControls } = require('./window-controls.cjs');
 const { createLicenseClient } = require('./license-client.cjs');
-const { createStartupUpdateCheck } = require('./update-check.cjs');
+const { channelConfig, createStartupUpdateCheck } = require('./update-check.cjs');
 const { MAX_FILE_BYTES, validateBytes, safeSuggestedName, isTrustedUrl, validateEditAction, resolveSaveTarget } = require('./security.cjs');
 const { APP_ENTRY, createPrivateHttpsHandler, isPrintSurfaceUrl, allowsStudioPermission } = require('./rhwp-host.cjs');
 
@@ -573,10 +573,25 @@ ipcMain.handle('hancraft:quitAfterSave', async (event) => {
   pendingUpdater = undefined;
   app.quit();
 });
-// 앱을 스스로 바꾸지 않고 GitHub의 내려받기 페이지만 연다. 취소 신호를 주어 열린 문서를 닫지 않는다.
 async function prepareUpdater() {
-  await shell.openExternal(`https://github.com/${product.repository}/releases/latest`);
-  throw Object.assign(new Error('내려받기 페이지를 열었습니다.'), { code: 'UPDATE_CANCELED' });
+  const attempt = ++updateAttempt;
+  const generation = rendererGeneration;
+  const updater = path.join(process.resourcesPath, 'JaegeulUpdater.app');
+  const checkAttempt = () => {
+    if (closing || attempt !== updateAttempt || generation !== rendererGeneration || !window || window.isDestroyed()) {
+      throw Object.assign(new Error('문서를 닫는 중입니다.'), { code: 'UPDATE_CANCELED' });
+    }
+  };
+  checkAttempt();
+  const executable = path.join(updater, 'Contents/MacOS/JaegeulUpdater');
+  try {
+    await fs.access(executable, fs.constants.X_OK);
+    // A searchable directory and a truncated executable can both pass X_OK.
+    const file = await fs.stat(executable);
+    if (!file.isFile() || !file.size) throw new Error('업데이트 실행 파일을 확인할 수 없습니다.');
+  }
+  finally { checkAttempt(); }
+  pendingUpdater = updater;
 }
 // The document window shows the update question itself. Main keeps the pending one so a view that mounts late can still take it.
 let updatePrompt;
@@ -861,7 +876,7 @@ app.whenReady().then(() => {
   if (app.isPackaged && process.platform === 'darwin') {
     try {
       checkStartupUpdate = createStartupUpdateCheck({
-        repository: product.repository, currentVersion: app.getVersion(), systemVersion: process.getSystemVersion(),
+        config: channelConfig(require('../updater/update-config.json')), currentVersion: app.getVersion(), systemVersion: process.getSystemVersion(),
         fetchImpl: (url, options) => net.fetch(url, { ...options, bypassCustomProtocolHandlers: true }),
         windowId: () => window?.id,
         isActive: () => Boolean(window && !window.isDestroyed() && !quitRequested),

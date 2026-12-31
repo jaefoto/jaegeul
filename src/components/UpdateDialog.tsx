@@ -3,7 +3,7 @@ import product from '../../product.json';
 import type { UpdateEntry, UpdatePrompt } from '../native';
 
 const HIGHLIGHTS = 3;
-const NEXT_STEP = '업데이트를 누르면 GitHub의 내려받기 페이지를 엽니다.';
+const NEXT_STEP = '업데이트를 누르면 재글을 닫고 설치 창을 엽니다.';
 
 function releaseDay(date?: string) {
   const [, year, month, day] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '') ?? [];

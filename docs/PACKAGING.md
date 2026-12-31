@@ -11,6 +11,8 @@ HANCRAFT_PACKAGE_ARCH=arm64 npm run package
 
 결과는 `release/versions/<버전>/재글-darwin-<arch>/재글.app`입니다. 같은 버전의 결과가 있으면 덮어쓰지 않고 멈춥니다.
 
+업데이트 프로그램(`updater/`)은 처음 포장할 때 함께 빌드해 앱 안에 넣습니다. 업데이트를 받을 주소와 서명 확인용 공개 키는 `updater/update-config.json`에 있습니다. 고친 앱을 따로 배포하려면 이 두 값을 자기 것으로 바꾸세요.
+
 DMG는 앱을 포장한 다음 만듭니다.
 
 ```sh

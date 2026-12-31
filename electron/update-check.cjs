@@ -1,6 +1,8 @@
 'use strict';
+const { createPublicKey, verify } = require('node:crypto');
 
 const MAX_RESPONSE_BYTES = 128 * 1024;
+const MAX_PAYLOAD_BYTES = 64 * 1024;
 const TIMEOUT_MS = 8000;
 
 function invalid() { throw new Error('업데이트 정보를 확인할 수 없습니다.'); }
@@ -15,22 +17,55 @@ function compareVersions(a, b, system = false) {
   for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return Math.sign(left[i] - right[i]);
   return 0;
 }
-// GitHub 릴리스 하나를 업데이트 알림이 쓰는 모양으로 바꾼다. 본문에서 "- "로 시작하는 줄만 변경 내용으로 쓴다.
-function parseRelease(text, currentVersion) {
-  if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_RESPONSE_BYTES) invalid();
-  const { tag_name: tag, published_at: published, body } = JSON.parse(text);
-  const version = typeof tag === 'string' ? tag.replace(/^v/, '') : undefined;
-  versionParts(version);
-  const notes = (typeof body === 'string' ? body : '').split(/\r?\n/).filter(line => line.startsWith('- '))
-    .map(line => line.slice(2).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 1000)).filter(Boolean).slice(0, 20);
-  return { version, minimumSystemVersion: '13.0', supportedVersions: [currentVersion],
-    history: [{ version, date: typeof published === 'string' ? published.slice(0, 10) : undefined, notes: notes.length ? notes : ['자세한 내용은 내려받기 페이지에서 확인해 주세요.'] }] };
+function decodeBase64(value, maxBytes) {
+  if (typeof value !== 'string' || value.length > Math.ceil(maxBytes / 3) * 4 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) invalid();
+  const bytes = Buffer.from(value, 'base64');
+  if (bytes.length > maxBytes || bytes.toString('base64') !== value) invalid();
+  return bytes;
 }
-async function fetchFeed(repository, currentVersion, fetchImpl) {
+
+function verifyFeed(text, config) {
+  if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_RESPONSE_BYTES) invalid();
+  const feedURL = new URL(config.feedURL);
+  if (feedURL.protocol !== 'https:' || feedURL.username || feedURL.password || feedURL.search || feedURL.hash ||
+      !/^\/updates\/(?:(?:arm64|x86_64)\/)?stable\.json$/.test(feedURL.pathname)) invalid();
+  const envelope = JSON.parse(text);
+  const payload = decodeBase64(envelope.payload, MAX_PAYLOAD_BYTES);
+  const signature = decodeBase64(envelope.signature, 64);
+  const rawKey = decodeBase64(config.publicKey, 32);
+  if (signature.length !== 64 || rawKey.length !== 32) invalid();
+  const key = createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: rawKey.toString('base64url') }, format: 'jwk' });
+  if (!verify(null, payload, key, signature)) invalid();
+  const release = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload));
+  if (release?.schema !== 1) invalid();
+  versionParts(release.version);
+  versionParts(release.minimumSystemVersion, true);
+  if (!Array.isArray(release.supportedVersions) || release.supportedVersions.length < 1 || release.supportedVersions.length > 2000 ||
+      new Set(release.supportedVersions).size !== release.supportedVersions.length ||
+      release.supportedVersions.some(version => compareVersions(version, release.version) >= 0)) invalid();
+  const artifact = release.artifact;
+  const expectedURL = new URL(`${release.version}/payload.zip`, feedURL).href;
+  if (!artifact || artifact.url !== expectedURL || !Number.isSafeInteger(artifact.size) || artifact.size < 1 ||
+      artifact.size > 2 * 1024 * 1024 * 1024 || typeof artifact.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(artifact.sha256)) invalid();
+  if (!Array.isArray(release.history) || release.history.length < 1 || release.history.length > 100) invalid();
+  const versions = new Set();
+  for (const item of release.history) {
+    if (!item || compareVersions(item.version, release.version) > 0 || versions.has(item.version) ||
+        (item.date != null && typeof item.date !== 'string') ||
+        !Array.isArray(item.notes) || item.notes.length < 1 || item.notes.length > 20 ||
+        item.notes.some(note => typeof note !== 'string' || !note.trim() || note.length > 1000 || /[\u0000-\u0008\u000b-\u001f\u007f]/.test(note))) invalid();
+    versions.add(item.version);
+  }
+  if (!versions.has(release.version)) invalid();
+  return release;
+}
+
+async function fetchFeed(config, fetchImpl) {
   const controller = new AbortController();
   let reader, timer;
   async function read() {
-    const url = `https://api.github.com/repos/${repository}/releases/latest`;
+    const url = config.feedURL;
     const response = await fetchImpl(url, { signal: controller.signal, redirect: 'error', cache: 'no-store', credentials: 'omit' });
     if (controller.signal.aborted) {
       void response.body?.cancel().catch(() => {});
@@ -48,7 +83,7 @@ async function fetchFeed(repository, currentVersion, fetchImpl) {
       if (size > MAX_RESPONSE_BYTES) invalid();
       chunks.push(Buffer.from(value));
     }
-    return parseRelease(Buffer.concat(chunks).toString('utf8'), currentVersion);
+    return verifyFeed(Buffer.concat(chunks).toString('utf8'), config);
   }
   // Release the shared check even if the transport ignores AbortSignal.
   const deadline = new Promise((_, reject) => {
@@ -60,6 +95,12 @@ async function fetchFeed(repository, currentVersion, fetchImpl) {
     controller.abort();
     void reader?.cancel().catch(() => {});
   }
+}
+
+// 0.8.6+: each CPU type has its own feed and payload (/updates/arm64/, /updates/x86_64/). The shared
+// /updates/stable.json stays for updaters 1.1.0 and older, which cannot choose a CPU type.
+function channelConfig(config, arch = process.arch) {
+  return { ...config, feedURL: new URL(`${arch === 'arm64' ? 'arm64' : 'x86_64'}/stable.json`, config.feedURL).href };
 }
 
 // Newest first. `topics` is optional and runs parallel to `notes`. A malformed list only loses its headings:
@@ -78,7 +119,7 @@ function updateDetail(entries, release, currentVersion) {
   return `${currentVersion} → ${release.version}\n\n${brief}${notes.length > 6 ? '\n\n전체 변경 내용은 업데이트 창에서 확인할 수 있습니다.' : ''}`;
 }
 
-function createStartupUpdateCheck({ repository, currentVersion, systemVersion, fetchImpl = fetch,
+function createStartupUpdateCheck({ config, currentVersion, systemVersion, fetchImpl = fetch,
   showMessageBox, openUpdater, quit, isActive: active, windowId = () => undefined, loadPostponed = async () => undefined, savePostponed = async () => {} }) {
   let checked = false;
   let pending;
@@ -87,7 +128,7 @@ function createStartupUpdateCheck({ repository, currentVersion, systemVersion, f
   async function check(request) {
     const isActive = () => request.owner === windowId() && active();
     try {
-      const release = await fetchFeed(repository, currentVersion, fetchImpl);
+      const release = await fetchFeed(config, fetchImpl);
       if (!isActive()) return;
       const comparison = compareVersions(release.version, currentVersion);
       if (comparison <= 0) {
@@ -165,4 +206,4 @@ function createStartupUpdateCheck({ repository, currentVersion, systemVersion, f
   };
 }
 
-module.exports = { parseRelease, createStartupUpdateCheck };
+module.exports = { verifyFeed, channelConfig, createStartupUpdateCheck };

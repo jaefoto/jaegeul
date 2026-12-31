@@ -2,16 +2,26 @@ import { createRequire } from 'node:module';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { desktopHarness } from './fixtures/desktopHarness';
 
 const require = createRequire(import.meta.url);
+const { feedURL } = require('../updater/update-config.json');
+const cpuFeedURL = new URL(`${process.arch === 'arm64' ? 'arm64' : 'x86_64'}/stable.json`, feedURL).href;
 describe('packaged editor startup update wiring', () => {
   function startupFixture() {
-    const config = {};
-    const body = JSON.stringify({ tag_name: 'v0.7.8', published_at: '2026-10-20T00:00:00Z', body: '- 시작 업데이트 알림' });
+    const keys = generateKeyPairSync('ed25519');
+    const config = { feedURL,
+      publicKey: Buffer.from(keys.publicKey.export({ format: 'jwk' }).x!, 'base64url').toString('base64') };
+    const payload = Buffer.from(JSON.stringify({ schema: 1, version: '0.7.8', minimumSystemVersion: '13.0',
+      supportedVersions: ['0.7.7'],
+      // 0.8.6+: the editor reads the feed of its own CPU type (electron/update-check.cjs channelConfig).
+      artifact: { url: new URL('0.7.8/payload.zip', cpuFeedURL).href, size: 10, sha256: 'a'.repeat(64) },
+      history: [{ version: '0.7.8', notes: ['시작 업데이트 알림'] }] }));
+    const body = JSON.stringify({ payload: payload.toString('base64'), signature: sign(null, payload, keys.privateKey).toString('base64') });
     const fetchImpl = vi.fn(async (_url: string, options: any) => {
       // The editor's private HTTPS handler otherwise blocks external origins.
       return options.bypassCustomProtocolHandlers ? new Response(body) : new Response('blocked', { status: 403 });
@@ -77,8 +87,7 @@ describe('packaged editor startup update wiring', () => {
     finish({ response: 0 });
     await Promise.all([pending, again]);
     expect(view).toHaveBeenCalledOnce();
-    expect(electron.shell.openExternal).toHaveBeenCalledOnce();
-    expect(electron.app.quit).not.toHaveBeenCalled();
+    expect(electron.app.quit).toHaveBeenCalledOnce();
     expect(electron.app.relaunch).not.toHaveBeenCalled();
   });
 
@@ -90,17 +99,68 @@ describe('packaged editor startup update wiring', () => {
     await vi.waitFor(() => expect(view).toHaveBeenCalledTimes(1));
     expect(win.showInactive).toHaveBeenCalledOnce();
     expect(electron.net.fetch.mock.calls[0][1]).toMatchObject({ bypassCustomProtocolHandlers: true, redirect: 'error', credentials: 'omit' });
-    expect(electron.net.fetch.mock.calls[0][0]).toBe('https://api.github.com/repos/jaefoto/jaegeul/releases/latest');
+    expect(electron.net.fetch.mock.calls[0][0]).toBe(cpuFeedURL);
     expect(electron.app.quit).not.toHaveBeenCalled();
     expect(electron.shell.openPath).not.toHaveBeenCalled();
   });
-  it('opens the download page and keeps the document open when the update is accepted', async () => {
+  it('schedules the bundled updater only after ordinary Quit succeeds and preserves cancel/save choices', async () => {
+    const { win, electron, view } = startupFixture();
+    view.mockResolvedValue({ response: 0 });
+    const ready = win.once.mock.calls.find(call => call[0] === 'ready-to-show')![1] as () => void;
+    ready();
+    await vi.waitFor(() => expect(electron.app.quit).toHaveBeenCalledOnce());
+    expect(electron.shell.openPath).not.toHaveBeenCalled();
+    expect(electron.app.relaunch).not.toHaveBeenCalled();
+    const beforeQuit = electron.app.on.mock.calls.find(call => call[0] === 'before-quit')![1] as () => void;
+    const beforeUnload = win.webContents.on.mock.calls.find(call => call[0] === 'will-prevent-unload')![1] as (event: any) => void;
+    const event = { preventDefault: vi.fn() };
+    beforeQuit();
+    electron.dialog.showMessageBoxSync.mockReturnValue(2);
+    beforeUnload(event);
+    const willQuit = electron.app.on.mock.calls.find(call => call[0] === 'will-quit')![1] as () => void;
+    willQuit();
+    expect(electron.app.relaunch).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(win.close).not.toHaveBeenCalled();
+    beforeQuit();
+    electron.dialog.showMessageBoxSync.mockReturnValue(0);
+    beforeUnload(event);
+    expect(win.webContents.send).toHaveBeenLastCalledWith('hancraft:command', 'file.saveAndQuit');
+  });
+  it('relaunches into the updater on confirmed exit without opening it while the editor is running', async () => {
     const { win, electron, view } = startupFixture();
     view.mockResolvedValue({ response: 0 });
     win.once.mock.calls.find(call => call[0] === 'ready-to-show')![1]();
-    await vi.waitFor(() => expect(electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://github.com/jaefoto/jaegeul/releases/latest'));
-    await new Promise(resolve => setTimeout(resolve));
+    await vi.waitFor(() => expect(electron.app.quit).toHaveBeenCalledOnce());
+    electron.app.on.mock.calls.find(call => call[0] === 'will-quit')![1]();
+    expect(electron.app.relaunch).toHaveBeenCalledExactlyOnceWith({ execPath: '/usr/bin/open', args: ['-a', '/unit-only/Resources/JaegeulUpdater.app'] });
+  });
+  it('clears the original update intent before an asynchronous save and requires a new trusted update-after-save request', async () => {
+    const { win, electron, event, handlers, view } = startupFixture();
+    view.mockResolvedValue({ response: 0 });
+    win.once.mock.calls.find(call => call[0] === 'ready-to-show')![1]();
+    await vi.waitFor(() => expect(electron.app.quit).toHaveBeenCalledOnce());
+    electron.app.on.mock.calls.find(call => call[0] === 'before-quit')![1]();
+    electron.dialog.showMessageBoxSync.mockReturnValue(0);
+    win.webContents.on.mock.calls.find(call => call[0] === 'will-prevent-unload')![1]({ preventDefault: vi.fn() });
+    expect(win.webContents.send).toHaveBeenLastCalledWith('hancraft:command', 'file.saveAndUpdate');
+    electron.app.on.mock.calls.find(call => call[0] === 'will-quit')![1]();
+    expect(electron.app.relaunch).not.toHaveBeenCalled();
+    await expect(handlers.get('hancraft:quitForUpdate')!({ ...event, senderFrame: {} })).rejects.toThrow(/문서 창/);
+    await handlers.get('hancraft:quitForUpdate')!(event);
+    electron.app.on.mock.calls.find(call => call[0] === 'will-quit')![1]();
+    expect(electron.app.relaunch).toHaveBeenCalledOnce();
+  });
+  it('drops an update-after-save request if the renderer crashes during updater preparation', async () => {
+    const { win, electron, event, handlers } = startupFixture();
+    const preparing = handlers.get('hancraft:quitForUpdate')!(event);
+    // The executable check is asynchronous. Lose the original renderer before it completes.
+    win.webContents.on.mock.calls.find(call => call[0] === 'render-process-gone')![1]({}, { reason: 'crashed' });
+    await Promise.allSettled([preparing]);
+    expect(win.loadURL).toHaveBeenCalledTimes(2);
     expect(electron.app.quit).not.toHaveBeenCalled();
+    // A later normal quit must not revive the cancelled handoff either.
+    electron.app.on.mock.calls.find(call => call[0] === 'will-quit')![1]();
     expect(electron.app.relaunch).not.toHaveBeenCalled();
   });
   it('checks again every 90 minutes while running, only when online', async () => {
@@ -145,6 +205,18 @@ describe('packaged editor startup update wiring', () => {
     await vi.waitFor(() => expect(view).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ version: '0.7.8', currentVersion: '0.7.7',
       entries: [expect.objectContaining({ version: '0.7.8', notes: ['시작 업데이트 알림'] })] })));
     expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
+  });
+  it('still accepts the open question after a cancelled Quit', async () => {
+    const { win, electron, view } = startupFixture();
+    let finish!: (result: { response: number }) => void;
+    view.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    win.once.mock.calls.find(call => call[0] === 'ready-to-show')![1]();
+    await vi.waitFor(() => expect(view).toHaveBeenCalledOnce());
+    electron.app.on.mock.calls.find(call => call[0] === 'before-quit')![1]();
+    electron.dialog.showMessageBoxSync.mockReturnValue(2);
+    win.webContents.on.mock.calls.find(call => call[0] === 'will-prevent-unload')![1]({ preventDefault: vi.fn() });
+    finish({ response: 0 });
+    await vi.waitFor(() => expect(electron.app.quit).toHaveBeenCalledOnce());
   });
   it('gives the document frame its focused field back when focus returns from a dialog', () => {
     const { win } = startupFixture();
@@ -202,7 +274,7 @@ describe('packaged editor startup update wiring', () => {
       expect(options).not.toHaveProperty('update');
     } finally { vi.useRealTimers(); }
   });
-  it.each([false])('keeps an unavailable notice with its own window (packaged: %s)', async packaged => {
+  it.each([false, true])('keeps an unavailable notice with its own window (packaged: %s)', async packaged => {
     const { win, electron } = desktopHarness(true, '', '새 문서.hwpx', false, packaged ? { config: {} } : undefined);
     const menu = electron.Menu.setApplicationMenu.mock.calls[0][0][0].submenu;
     const check = menu.find((item: any) => item.id === 'help.checkUpdates').click;
