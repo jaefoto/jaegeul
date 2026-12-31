@@ -202,7 +202,7 @@ function harness() {
     session:{defaultSession:{protocol:{handle:vi.fn()}}},
   };
   runInNewContext(readFileSync(main,'utf8'),{
-    process:event, __dirname:path.dirname(main),
+    process:Object.assign(event,{getSystemVersion:()=>'14.6.1'}), __dirname:path.dirname(main),
     require(name:string) {
       if(name==='electron')return electron;
       if(name==='./license-client.cjs') return {createLicenseClient:()=>({allows:allowed,start:()=>{},dispose:()=>{}})};

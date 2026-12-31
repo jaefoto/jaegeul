@@ -62,7 +62,7 @@ function requireLicense(command) {
   if (!license?.allows(command)) throw new Error('온라인 실행 승인이 필요합니다. 승인 상태를 확인해 주세요.');
 }
 
-ipcMain.handle('hancraft:sendFeedback', async event => { requireAppFrame(event); await shell.openExternal(`https://github.com/${product.repository}/issues/new`); });
+ipcMain.handle('hancraft:sendFeedback', async (event, value) => { requireAppFrame(event); return license.sendFeedback(value); });
 ipcMain.handle('hancraft:productInfo', async event => {
   requireAppFrame(event);
   return { version: app.getVersion(), copyright: product.copyright };
@@ -885,6 +885,7 @@ app.whenReady().then(() => {
     } catch { /* Missing update metadata must not prevent opening the editor. */ }
   }
   license = createLicenseClient({
+    clientInfo: { appVersion: app.getVersion(), osVersion: process.getSystemVersion() },
     onState: state => {
       if (state.status === 'active' && pendingOpenPaths.length && !quitRequested && (!window || window.isDestroyed())) createWindow();
       if (window && !window.isDestroyed()) {

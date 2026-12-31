@@ -674,13 +674,26 @@ describe('reference menu differences', () => {
 
 
 describe('app information IPC', () => {
-  it('opens the issue page and returns product info only for the trusted app frame', async () => {
-    const { event, handlers, electron } = desktopHarness();
-    for (const channel of ['hancraft:sendFeedback', 'hancraft:productInfo'])
-      await expect(handlers.get(channel)!({ ...event, senderFrame: {} })).rejects.toThrow(/문서 창/);
-    expect(electron.shell.openExternal).not.toHaveBeenCalled();
-    await handlers.get('hancraft:sendFeedback')!(event);
-    expect(electron.shell.openExternal).toHaveBeenCalledExactlyOnceWith('https://github.com/jaefoto/jaegeul/issues/new');
+  it('submits feedback only from the trusted main frame and exposes only a fixed preload operation', async () => {
+    const { event, handlers, license } = desktopHarness();
+    const value = { requestId: 'a'.repeat(32), message: '앱 내 피드백' };
+    const operation = handlers.get('hancraft:sendFeedback')!;
+    await expect(operation({ ...event, senderFrame: {} }, value)).rejects.toThrow(/문서 창/);
+    expect(license.sendFeedback).not.toHaveBeenCalled();
+    await expect(operation(event, value)).resolves.toEqual({ status: 'accepted', feedbackId: value.requestId });
+    expect(license.sendFeedback).toHaveBeenCalledExactlyOnceWith(value);
+    let bridge: any;
+    const invoke = vi.fn();
+    runInNewContext(readFileSync(require.resolve('../electron/preload.cjs'), 'utf8'), {
+      require: () => ({ contextBridge: { exposeInMainWorld: (_name: string, exposed: any) => { bridge = exposed; } }, ipcRenderer: { invoke } }), process: { platform: 'darwin' },
+    });
+    bridge.sendFeedback(value);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('hancraft:sendFeedback', value);
+    expect(bridge.token).toBeUndefined();
+  });
+  it('returns product info only for the trusted app frame', async () => {
+    const { event, handlers } = desktopHarness();
+    await expect(handlers.get('hancraft:productInfo')!({ ...event, senderFrame: {} })).rejects.toThrow(/문서 창/);
     await expect(handlers.get('hancraft:productInfo')!(event)).resolves.toEqual({ version: '0.6.1', copyright: 'jaefoto' });
   });
   it('exposes a product-info operation without arbitrary channel or key writing', async () => {

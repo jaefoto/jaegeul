@@ -6,7 +6,7 @@ Mac, Node.js 22.15 이상, Xcode 명령줄 도구, Python 3이 필요합니다.
 npm ci
 npm run fonts -- ~/Downloads/HancomFont.zip   # 한컴 공식 페이지에서 받은 함초롬체 압축 파일
 npm run build
-HANCRAFT_PACKAGE_ARCH=arm64 npm run package    # Intel은 x64
+HANCRAFT_PACKAGE_ARCH=arm64 npm run package
 ```
 
 결과는 `release/versions/<버전>/재글-darwin-<arch>/재글.app`입니다. 같은 버전의 결과가 있으면 덮어쓰지 않고 멈춥니다.

@@ -4,12 +4,9 @@ Mac에서 한글 문서(HWPX·HWP)를 열고 고치는 문서 편집기입니다
 
 ## 내려받기
 
-[릴리스 페이지](https://github.com/jaefoto/jaegeul/releases/latest)에서 Mac에 맞는 DMG를 받습니다.
+[릴리스 페이지](https://github.com/jaefoto/jaegeul/releases/latest)에서 `jaegeul-<버전>-arm64.dmg`를 받습니다. Apple Silicon(M1 이후) Mac에서 쓸 수 있습니다.
 
-- Apple Silicon(M1 이후): `jaegeul-<버전>-arm64.dmg`
-- Intel: `jaegeul-<버전>-x64.dmg`
-
-Intel용은 Apple Silicon Mac에서 Rosetta로만 시험했습니다. 실제 Intel Mac에서는 아직 확인하지 못했습니다.
+Intel Mac은 1.0.1부터 지원하지 않습니다. 마지막 Intel용은 [1.0.0](https://github.com/jaefoto/jaegeul/releases/tag/v1.0.0)입니다.
 
 DMG를 열고 재글을 응용 프로그램 폴더로 옮깁니다. Apple의 공증을 받지 않은 앱이라 처음 열 때 한 번 막힙니다.
 
@@ -26,7 +23,7 @@ DMG를 열고 재글을 응용 프로그램 폴더로 옮깁니다. Apple의 공
 - **자동 복구:** 앱이 갑자기 꺼져도 저장하지 않은 내용을 복구본에서 다시 엽니다.
 - **원본 보존:** 고치지 않은 문서는 원본 그대로 두고, 고친 문서에서도 재글이 모르는 데이터는 지우지 않습니다.
 
-macOS 13 이상에서 실행됩니다. Apple Silicon과 Intel을 지원합니다.
+macOS 13 이상, Apple Silicon(M1 이후) Mac에서 실행됩니다.
 
 ## 인터넷 접속
 
@@ -34,6 +31,7 @@ macOS 13 이상에서 실행됩니다. Apple Silicon과 Intel을 지원합니다
 
 - 문서에 쓰인 일부 글꼴을 `cdn.jsdelivr.net`에서 받습니다.
 - 새 버전이 있는지 GitHub에서 확인합니다.
+- **재글 → 피드백 보내기**에서 보내기를 누르면 적은 내용과 앱·macOS 버전을 개발자에게 보냅니다. 문서는 첨부하지 않습니다.
 
 ## 단축키
 
@@ -86,7 +84,7 @@ npm run test:e2e
 
 ## 문의
 
-불편한 점은 [이슈](https://github.com/jaefoto/jaegeul/issues)에 남겨 주세요. 개인정보가 든 문서는 첨부하지 마세요.
+불편한 점은 앱의 **재글 → 피드백 보내기**로 보내 주세요. GitHub 계정은 필요 없습니다. [이슈](https://github.com/jaefoto/jaegeul/issues)에 남겨도 됩니다. 개인정보가 든 문서는 첨부하지 마세요.
 
 ## 라이선스
 

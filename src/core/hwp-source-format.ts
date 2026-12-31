@@ -1,4 +1,5 @@
 import * as CFB from 'cfb';
+import { readCfb } from './cfb-read';
 import { inflateSync, unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { child, elements, localName, parseXml, type XmlElement } from './xml';
 
@@ -31,7 +32,7 @@ function attributes(tag: string, changes: Record<string, number | string>): stri
 
 /** Restore source metadata discarded by the converter, never change the HWP or BinData. */
 export function restoreHwpSourceFormats(source: Uint8Array, converted: Uint8Array, warnings: string[]): Uint8Array {
-  const container = CFB.read(source, { type: 'buffer' });
+  const container = readCfb(source);
   const compressed = !!(CFB.find(container, '/FileHeader')!.content[36] & 1);
   const stream = (path: string) => {
     const bytes = new Uint8Array(CFB.find(container, path)!.content);

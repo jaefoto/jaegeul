@@ -15,7 +15,7 @@ declare global {
       reportError?(kind: 'error' | 'unhandledrejection', stack?: string): void;
       platform: string;
       productInfo?(): Promise<{ version: string; copyright: string; productKey?: string }>;
-      sendFeedback?(): Promise<void>;
+      sendFeedback?(value: { requestId: string; message: string }): Promise<{ status: 'accepted'; feedbackId: string }>;
       openFile(): Promise<{ name: string; path: string; bytes: number[]; revision?: string; targetKey?: string } | null>;
       takeOpenFile?(): Promise<{ name: string; path: string; bytes: number[]; revision?: string; targetKey?: string } | { error: string } | null>;
       onOpenFileAvailable?(callback: () => void): () => void;

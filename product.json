@@ -3,6 +3,7 @@
   "name": "재글",
   "copyright": "jaefoto",
   "repository": "jaefoto/jaegeul",
+  "feedbackUrl": "https://jaegeul.kro.kr/feedback",
   "bundleId": "io.github.jaefoto.jaegeul",
   "macSigningIdentity": "-",
   "icons": {

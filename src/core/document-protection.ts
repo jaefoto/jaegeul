@@ -1,4 +1,5 @@
 import * as CFB from 'cfb';
+import { readCfb } from './cfb-read';
 import { strFromU8, unzipSync } from 'fflate';
 
 // The embedded editor's byte export does not carry the source password.
@@ -11,7 +12,7 @@ export function sourceFlags(bytes: Uint8Array) {
       return flags(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(30 + 96, true) !== 0);
     }
     if (bytes.length >= 512 && bytes[0] === 0xd0 && bytes[1] === 0xcf) {
-      const header = CFB.find(CFB.read(bytes, { type: 'buffer' }), '/FileHeader');
+      const header = CFB.find(readCfb(bytes), '/FileHeader');
       if (!header || header.content.length < 40) return flags(true);
       // The HWP 5 FileHeader flags at byte 36 are little-endian. The tracking
       // bit indicates risk, not the number of revisions in the document.

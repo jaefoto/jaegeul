@@ -132,7 +132,7 @@ function entrySizes(extra, size, packed, local) {
   throw new Error('ZIP64');
 }
 
-function checkDirectory(zip, end) {
+function checkDirectory(zip, end, budget) {
   let count = zip.readUInt16LE(end + 10);
   let start = zip.readUInt32LE(end + 16);
   let length = zip.readUInt32LE(end + 12);
@@ -154,7 +154,7 @@ function checkDirectory(zip, end) {
 
   const parts = new Set(), entries = new Set();
   let manifest, hasSection = false;
-  let total = 0, pos = start, protectionLists = 0;
+  let pos = start, protectionLists = 0;
   for (let i = 0; i < count; i++) {
     if (pos + 46 > end || zip.readUInt32LE(pos) !== 0x02014b50) return false;
     const flags = zip.readUInt16LE(pos + 8);
@@ -192,8 +192,8 @@ function checkDirectory(zip, end) {
       if (!size) continue;
     }
     else if (part !== 'mimetype' && part !== 'Contents/header.xml' && part !== 'Contents/content.hpf') continue;
-    total += size;
-    if ((!protection && parts.has(part)) || !size || size > MAX_ENTRY_BYTES || total > MAX_TOTAL_BYTES ||
+    budget.total += size;
+    if ((!protection && parts.has(part)) || !size || size > MAX_ENTRY_BYTES || budget.total > MAX_TOTAL_BYTES ||
         (combinedFlags & 1) || (method !== 0 && method !== 8)) return false;
     const input = zip.subarray(data, data + packed);
     const content = method === 0 ? input : inflateRawSync(input, { maxOutputLength: size });
@@ -218,10 +218,13 @@ function inspectHwpx(bytes) {
   if (zip.readUInt32LE(0) !== 0x04034b50) return false;
   // A ZIP comment can itself contain the end signature.
   const first = Math.max(4, zip.length - 22 - 0xffff);
+  // Each candidate can point to its own copy of a directory. Share one
+  // decompression budget so trying candidates cannot repeat the full limit.
+  const budget = { total: 0 };
   for (let end = zip.length - 22; end >= first; end--) {
     if (zip.readUInt32LE(end) !== 0x06054b50 || end + 22 + zip.readUInt16LE(end + 20) !== zip.length) continue;
     try {
-      const result = checkDirectory(zip, end);
+      const result = checkDirectory(zip, end, budget);
       if (result) return result;
     } catch { /* Invalid compressed data cannot replace the last known good copy. */ }
   }

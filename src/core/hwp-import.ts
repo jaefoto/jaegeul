@@ -1,5 +1,6 @@
 import { detectFormat, hwpToHwpx, parseFileHeader, parseHwp } from 'hwp-convert';
 import * as CFB from 'cfb';
+import { readCfb } from './cfb-read';
 import { Inflate, unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { openHwpx, type HwpxDocument } from './hwpx';
 import { restoreHwpSourceFormats } from './hwp-source-format';
@@ -7,7 +8,7 @@ import { restoreHwpSourceFormats } from './hwp-source-format';
 // Validate before the upstream parser can skip streams or inflate without a limit.
 function preflightHwp(bytes: Uint8Array): number {
   if (detectFormat(bytes) !== 'hwp') { parseHwp(bytes); throw new Error('HWP 문서가 아닙니다.'); }
-  const container = CFB.read(bytes, { type: 'buffer' });
+  const container = readCfb(bytes);
   const header = CFB.find(container, '/FileHeader');
   if (!header) throw new Error('HWP 문서 머리말이 없습니다.');
   const { flags } = parseFileHeader(new Uint8Array(header.content));

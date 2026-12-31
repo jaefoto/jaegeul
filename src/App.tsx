@@ -27,6 +27,7 @@ import { AboutDialog } from './components/AboutDialog';
 import { RecoveryDialog } from './components/RecoveryDialog';
 import { Recovery, recoveryBridge } from './rhwp/recovery';
 import type { RecoveryItem } from './native';
+import { FeedbackDialog } from './components/FeedbackDialog';
 import { importHwpInWorker } from './editor/import-hwp';
 import { importOfficeInWorker } from './editor/import-office';
 import { displayFont } from './editor/font-fallback';
@@ -86,6 +87,8 @@ function EditorApp({ licensed }: { licensed: boolean }) {
   const [matchIndex, setMatchIndex] = useState(0);
   const [help, setHelp] = useState(false);
   const [about, setAbout] = useState(false);
+  const [feedback, setFeedback] = useState(false);
+  const [feedbackDraft, setFeedbackDraft] = useState({ requestId: '', message: '' });
   const [editorDialog, setEditorDialog] = useState<EditorDialogKind | null>(null);
   const [palette, setPalette] = useState<'color' | 'highlight' | null>(null);
   const [lastTextColor, setLastTextColor] = useState('#000000');
@@ -922,7 +925,7 @@ function EditorApp({ licensed }: { licensed: boolean }) {
       return;
     }
     if (!editor) return;
-    if (id === 'help.feedback') { void window.hancraft?.sendFeedback?.().catch(() => {}); return; }
+    if (id === 'help.feedback') { setAbout(false); setHelp(false); setEditorDialog(null); setFeedback(true); return; }
     const replaceDocument = id === 'file.new' || id === 'file.open';
     if (pendingOutputs.current && replaceDocument) {
       notify('인쇄나 PDF 내보내기가 끝난 뒤 다시 시도해 주세요.', true);
@@ -1326,6 +1329,7 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role={toast.error ? 'alert' : 'status'}>{toast.error ? <Info size={17}/> : <Check size={17}/>}<span>{toast.message}</span><button aria-label="알림 닫기" onClick={() => setToast(null)}><X size={14}/></button></div>}
     {editorDialog && editor && <EditorDialogs key={editorDialog} kind={editorDialog} editor={editor} fonts={availableFonts} onClose={() => { setEditorDialog(null); editor.commands.focus(); }}/>}
     {about && <AboutDialog onClose={() => setAbout(false)}/>}
+    {feedback && <FeedbackDialog draft={feedbackDraft} onDraft={setFeedbackDraft} onClose={() => setFeedback(false)}/>}
     {bridge && drafts && drafts.length > 0 &&
       <RecoveryDialog suspended={!licensed || Boolean(pending)} items={drafts} bridge={bridge} close={() => setDrafts([])} restore={async (item, bytes) => {
         // Older stores cut the extension at 180 UTF-16 units. Only treat
