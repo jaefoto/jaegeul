@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { EditorState } from '@tiptap/pm/state';
 import { closeHistory } from '@tiptap/pm/history';
@@ -43,6 +43,10 @@ const samples = [
   ['08-two-sections.hwpx', '여러 구역', '구역과 설정 보존'],
 ];
 
+
+// 문서 위에 뜬 창. 앱 메뉴 명령은 키보드 처리기를 거치지 않으므로 창이 떠 있는 동안 뒤 문서에 닿지 않게 따로 막습니다.
+const MENU_BLOCKING_MODAL = '.modal-backdrop,.recovery-dialog[open]';
+const FIELD_EDIT_COMMANDS = ['edit.cut', 'edit.copy', 'edit.paste', 'edit.selectAll', 'edit.undo', 'edit.redo'];
 
 function ToolButton({ label, children, onClick, active, disabled, className = '' }: { label: string; children: ReactNode; onClick: () => void; active?: boolean; disabled?: boolean; className?: string }) {
   return <button type="button" className={`tool-button ${active ? 'is-active' : ''} ${className}`} aria-label={label} aria-pressed={active} title={label} disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={onClick}>{children}</button>;
@@ -160,6 +164,14 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     }
   };
   const openingRevision = useRef(0);
+  const pendingImport = useRef<AbortController | null>(null);
+  const supersedeOpening = useCallback(() => {
+    const revision = ++openingRevision.current;
+    pendingImport.current?.abort();
+    pendingImport.current = null;
+    return revision;
+  }, []);
+  useEffect(() => () => { if (pendingImport.current) supersedeOpening(); }, [supersedeOpening]);
   // File selection and reading can finish out of order, before openBytes owns a revision.
   // Order requests at dispatch, but only a confirmed choice supersedes older reads.
   const requestOrder = useRef(0);
@@ -169,10 +181,16 @@ function EditorApp({ licensed }: { licensed: boolean }) {
   const extensions = useMemo(() => createEditorExtensions({ imageSource: key => documentImages.current[key] }), []);
   const editor = useEditor({
     extensions, content: document.content,
-    editorProps: { attributes: { class: 'document-content', role: 'textbox', 'aria-label': '문서 편집 영역', 'aria-multiline': 'true', spellcheck: 'false' } },
+    editorProps: {
+      attributes: { class: 'document-content', role: 'textbox', 'aria-label': '문서 편집 영역', 'aria-multiline': 'true', spellcheck: 'false' },
+      // 조합 키는 입력기가 처리합니다. 기본 동작은 허용하고 ProseMirror 단축키만 건너뜁니다.
+      handleDOMEvents: { keydown: (_, event) => event.isComposing || event.keyCode === 229 },
+    },
     onUpdate: () => setRevision(value => value + 1),
     onSelectionUpdate: () => setRevision(value => value + 1),
-    onCreate: ({ editor: instance }) => { baseline.current = JSON.stringify(instance.getJSON()); setRevision(value => value + 1); },
+    // create는 다음 타이머에서 호출되므로 그 전에 입력한 글이 저장 기준에 섞일 수 있습니다.
+    onMount: ({ editor: instance }) => { baseline.current ||= JSON.stringify(instance.getJSON()); },
+    onCreate: () => setRevision(value => value + 1),
   });
   const content = editor?.getJSON() ?? document.content;
   // rhwp mode: the studio owns the document, so its dirty state drives the save indicator and guards.
@@ -413,12 +431,12 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     editor.view.updateState(EditorState.create({ schema: editor.schema, doc: nextDoc, plugins: editor.state.plugins }));
     baseline.current = JSON.stringify(editor.getJSON());
     documentSession.current++;
-    openingRevision.current++;
+    supersedeOpening();
     savedBytes.current = next.source;
     nativeTarget.current = revision ? { path, revision, targetKey } : {};
     setImporting(false);
     setDocument(next); setQuery(''); setPalette(null); setShowSamples(false); setFileMenu(false); setRevision(value => value + 1);
-  }, [editor]);
+  }, [editor, supersedeOpening]);
 
   const confirmReplace = useCallback((action: () => void): Promise<void> => new Promise(resolve => {
     if (pendingOutputs.current) {
@@ -552,7 +570,7 @@ function EditorApp({ licensed }: { licensed: boolean }) {
 
   const openBytes = useCallback(async (bytes: Uint8Array, name: string, path?: string, draftId?: string, writes?: Set<string>, fileRevision?: string, targetKey?: string) => {
     let loaded: boolean | null = null;
-    const revision = ++openingRevision.current;
+    const revision = supersedeOpening();
     const sourceName = name;
     // Opening reads the file before the user answers the save prompt. Do not reload
     // stale bytes over the edits just saved to that destination (including Finder NFD).
@@ -565,13 +583,17 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     if (/\.(docx|pdf)$/i.test(name)) {
       setImporting(true);
       try {
-        office = await importOfficeInWorker(bytes, name);
+        const controller = new AbortController();
+        pendingImport.current = controller;
+        office = await importOfficeInWorker(bytes, name, controller.signal);
         if (revision !== openingRevision.current) return;
         bytes = office.bytes; name = office.name; path = undefined;
       } catch (error) {
         if (revision === openingRevision.current) notify(error instanceof Error ? error.message : '문서를 가져오지 못했습니다. 원본은 변경하지 않았습니다.', true);
         return;
-      } finally { if (revision === openingRevision.current) setImporting(false); }
+      } finally {
+        if (revision === openingRevision.current) { pendingImport.current = null; setImporting(false); }
+      }
     }
     // Studio also imports HML. The fallback HWP converter only accepts
     // legacy HWP input, so let the HWPX parser diagnose a damaged package.
@@ -660,7 +682,7 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     }
     catch (error) { if (revision === openingRevision.current) notify(error instanceof Error ? error.message : '문서를 열지 못했습니다.', true); }
     finally { if (revision === openingRevision.current) setImporting(false); }
-  }, [confirmReplace, loadDocument, loadStudioFile, notify, refreshStudioDirty]);
+  }, [confirmReplace, loadDocument, loadStudioFile, notify, refreshStudioDirty, supersedeOpening]);
 
   const readNative = useCallback(async (bridge: NonNullable<Window['hancraft']>, finder: boolean) => {
     const read = ++requestOrder.current;
@@ -708,13 +730,26 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     return () => { active = false; unsubscribe?.(); };
   }, [editor, licensed, readNative, drafts, waitForDocument]);
 
+  const skippedSaveAs = useRef(false);
   const saveFeedback = useCallback((message: string, error = false) => {
+    if (skippedSaveAs.current) {
+      skippedSaveAs.current = false;
+      message += ' 저장 중 요청하신 ‘다른 이름으로 저장’은 실행되지 않았습니다. 다시 시도해 주세요.';
+      error = true;
+    }
     notify(message, error);
     window.dispatchEvent(new CustomEvent('jaegeul:save-feedback', { detail: { message, error } }));
   }, [notify]);
 
   const save = useCallback(async (mode: 'save' | 'saveAs' = 'save'): Promise<boolean> => {
-    if (saving.current) return false;
+    if (saving.current) {
+      if (mode === 'saveAs') {
+        skippedSaveAs.current = true;
+        // 먼저 시작한 저장이 끝나기 전에는 잠금 화면에 완료 신호를 보내지 않습니다.
+        notify('저장 중입니다. 끝난 뒤에 ‘다른 이름으로 저장’을 다시 시도해 주세요.', true);
+      }
+      return false;
+    }
     if (pendingPastes.current) { saveFeedback('붙여넣기가 끝난 뒤 다시 저장해 주세요.', true); return false; }
     ++saveSequence.current;
     if (!editor) { saveFeedback('편집기를 준비하고 있습니다. 잠시 후 다시 저장해 주세요.', true); return false; }
@@ -941,6 +976,11 @@ function EditorApp({ licensed }: { licensed: boolean }) {
       }
       if (id === 'edit.undo' || id === 'edit.redo') { window.document.execCommand(id.slice(5)); return; }
     }
+    // 앱 메뉴는 조합 중에도 keydown을 거치지 않고 들어옵니다.
+    const changesSelectionOrText = (FIELD_EDIT_COMMANDS.includes(id) && id !== 'edit.copy') ||
+      id === 'edit.findNext' || id === 'edit.findPrevious' ||
+      id.startsWith('insert.') || id.startsWith('table.') || id.startsWith('format.');
+    if (!rhwpMode && changesSelectionOrText && editor.view.composing) return;
     // Conversion runs before the Studio load starts. Keep commands off the
     // old document in both editors, but allow another open/new to supersede it.
     const target = rhwpMode ? studio.current ?? await studioReady.current?.catch(() => null) : null;
@@ -950,6 +990,14 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     }
     if (rhwpMode) {
       if (!target) { notify('문서 화면을 불러오지 못해 명령을 실행하지 않았습니다.', true); return; }
+      const nativeEdit = ['edit.cut', 'edit.copy', 'edit.paste', 'edit.selectAll', 'edit.undo', 'edit.redo'].includes(id);
+      // Electron이 프레임 안에서 바로 확인하는 명령 외에는 SDK로 조합 상태를 확인합니다.
+      if (changesSelectionOrText && !(nativeEdit && window.hancraft?.studioEditAction)) {
+        const sequence = studioLoadSeq.current;
+        const context = await target.commands.context().catch(() => null);
+        if (!context) { notify('문서 화면의 상태를 확인하지 못해 명령을 실행하지 않았습니다.', true); return; }
+        if (context.composing || sequence !== studioLoadSeq.current) return;
+      }
       if (id === 'file.new') {
         let revision = openingRevision.current;
         if (studioLoadsInFlight.current) await studioLoadQueue.current;
@@ -964,7 +1012,7 @@ function EditorApp({ licensed }: { licensed: boolean }) {
           if (revision !== openingRevision.current) return;
           if (pendingPastes.current) { notify('붙여넣기가 끝난 뒤 새 문서를 만들어 주세요.', true); return; }
           readRevision.current = ++requestOrder.current;
-          revision = ++openingRevision.current;
+          revision = supersedeOpening();
           const blank = createDocument();
           setImporting(true);
           studioLoadSeq.current++; studioLoadsInFlight.current++;
@@ -1049,13 +1097,6 @@ function EditorApp({ licensed }: { licensed: boolean }) {
           ++studioDirtyGeneration.current;
         }
         try {
-          const nativeEdit = ['edit.cut', 'edit.copy', 'edit.paste', 'edit.selectAll', 'edit.undo', 'edit.redo'].includes(id);
-          // Native history checks composition inside the studio frame. The SDK
-          // fallback must also leave the pending IME transaction alone.
-          if ((id === 'edit.undo' || id === 'edit.redo') && !window.hancraft?.studioEditAction) {
-            const sequence = studioLoadSeq.current;
-            if ((await target.commands.context()).composing || sequence !== studioLoadSeq.current) return;
-          }
           const result = nativeEdit && window.hancraft?.studioEditAction
             ? await window.hancraft.studioEditAction(id.slice(5) as 'cut' | 'copy' | 'paste' | 'selectAll' | 'undo' | 'redo')
             : await target.commands.execute(mapped, undefined, { allowDialog: true });
@@ -1173,8 +1214,32 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     else if (id === 'help.shortcuts') setHelp(true);
     if (discreteEdit) editor.view.dispatch(closeHistory(editor.state.tr));
     setRevision(previous => previous + 1);
-  }, [editor, document, importing, save, saveFeedback, hasPendingEdits, confirmReplace, loadDocument, readNative, notify, fontSize, matches, matchIndex, editorDialog, paperWidth, paperHeight, paragraphSpacingType, bridge, drafts, licensed]);
+  }, [editor, document, importing, save, saveFeedback, hasPendingEdits, confirmReplace, loadDocument, readNative, notify, fontSize, matches, matchIndex, editorDialog, paperWidth, paperHeight, paragraphSpacingType, bridge, drafts, licensed, supersedeOpening]);
   commandRef.current = runCommand;
+
+  const savePrompt = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!pending || help) return;
+    // 저장 중에는 단추가 비활성화됩니다. 취소나 실패 뒤에도 초점을 창 안에 둡니다.
+    const panel = savePrompt.current;
+    if (busy) panel?.focus();
+    else panel?.querySelector('button')?.focus();
+  }, [pending, busy, help]);
+
+  // 메뉴로 열면 문서 iframe에 남은 초점 때문에 입력과 Esc가 뒤 문서로 갑니다.
+  const helpClose = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!help) return;
+    const previous = window.document.activeElement;
+    helpClose.current?.focus();
+    return () => {
+      const active = window.document.activeElement;
+      if (!(previous instanceof HTMLElement) || !previous.isConnected || (active && active !== window.document.body)) return;
+      // 본문은 편집기를 통해 초점과 선택 범위를 함께 복원합니다.
+      if (editor && !editor.isDestroyed && previous === editor.view.dom) editor.view.focus();
+      else previous.focus();
+    };
+  }, [help, editor]);
 
   useEffect(() => {
     const nativeCommands = new Set(['format.fontSizeIncrease', 'format.fontSizeDecrease', 'insert.pageBreak', 'file.new', 'file.open', 'file.save', 'file.saveAs', 'file.print', 'file.saveAndClose', 'file.saveAndQuit', 'file.saveAndUpdate', 'file.exportPdf', 'edit.undo', 'edit.redo', 'edit.selectAll', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.find', 'edit.findNext', 'edit.findPrevious', 'edit.replace', 'format.font', 'format.paragraph', 'page.setup', 'page.number', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset']);
@@ -1185,6 +1250,15 @@ function EditorApp({ licensed }: { licensed: boolean }) {
       if (event.isComposing || event.keyCode === 229) return;
       if (window.document.querySelector('.editor-dialog,.about-dialog,.feedback-dialog,.recovery-dialog,.update-dialog')) return;
       const target = event.target as HTMLElement;
+      // 앱 메뉴와 마찬가지로 저장 단축키는 유지합니다. 도움말의 Esc는 아래에서 처리합니다.
+      if (window.document.querySelector('.save-prompt,.welcome-dialog[open]') || (event.key !== 'Escape' && window.document.querySelector('.help-modal'))) {
+        const id = commandForKey(event);
+        if (id !== 'file.save' && id !== 'file.saveAs') {
+          // 본문에 초점이 남아 있으면 편집기 자체의 단축키 처리도 막습니다.
+          if (id && target.closest?.('.document-content')) { event.preventDefault(); event.stopPropagation(); }
+          return;
+        }
+      }
       if ((target.tagName === 'INPUT' || target.tagName === 'SELECT') && !['Escape', 'F1', 'F2', 'F7'].includes(event.key) && !['edit.findNext', 'edit.findPrevious', 'format.font', 'format.paragraph', 'format.focus', 'format.paragraphFocus'].includes(commandForKey(event) ?? '')) return;
       let id: string | null = null;
       if (event.key === 'Escape') {
@@ -1207,8 +1281,13 @@ function EditorApp({ licensed }: { licensed: boolean }) {
     };
     window.addEventListener('keydown', onKey, true);
     const unsubscribe = window.hancraft?.onCommand(id => {
+      // 문서 위 창(저장 여부·정보·도움말 등)이 떠 있으면 뒤 문서를 바꾸는 메뉴 명령을 막습니다.
+      // 창 안의 입력란(피드백 내용 등)에서는 오려 두기·붙이기·되돌리기를 그 입력란에 씁니다.
+      const field = window.document.activeElement;
+      const editingField = (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && Boolean(field.closest(MENU_BLOCKING_MODAL));
+      if (!id.startsWith('file.') && !id.startsWith('help.') && window.document.querySelector(MENU_BLOCKING_MODAL) && !(editingField && FIELD_EDIT_COMMANDS.includes(id))) return;
       // 앱 메뉴는 키보드 처리기를 거치지 않습니다. 열기와 종료 시 저장 경로는 유지합니다.
-      if (!id.startsWith('file.') && window.document.querySelector('.update-dialog[open]')) return;
+      if (!id.startsWith('file.') && window.document.querySelector('.update-dialog[open],.welcome-dialog[open]')) return;
       return commandRef.current(id);
     });
     return () => { window.removeEventListener('keydown', onKey, true); unsubscribe?.(); };
@@ -1340,7 +1419,14 @@ function EditorApp({ licensed }: { licensed: boolean }) {
         const name = stem.replace(suffix, '') + ' (복구본).hwpx';
         return (await openBytes(bytes, name, undefined, item.id)) ?? null;
       }}/>}
-    {pending && <div className="modal-backdrop"><section role="dialog" aria-modal="true" aria-label="저장하지 않은 변경사항" className="modal"><div className="modal-icon"><Save size={23}/></div><h2>변경한 내용을 저장할까요?</h2><p>저장하지 않고 계속하면 지금 문서에서<br/>바꾼 내용이 사라집니다.</p>{!window.hancraft && <p>브라우저에서는 다운로드 완료를 확인할 수 없습니다. 파일을 확인한 뒤 ‘저장하지 않고 계속’을 선택해 주세요.</p>}<div className="modal-actions"><button disabled={busy} onClick={() => { pendingRevision.current++; setPending(null); cancelPending.current?.(); studioHost.current?.querySelector('iframe')?.focus(); }}>계속 편집</button><button disabled={busy} onClick={() => { pendingRevision.current++; const action = pending; setPending(null); action(); }}>저장하지 않고 계속</button><button className="primary" disabled={busy} onClick={async () => { const revision = pendingRevision.current; if (await save() && revision === pendingRevision.current) { pendingRevision.current++; const action = pending; setPending(null); action(); } }}>저장 후 계속</button></div></section></div>}
-    {help && <div className="modal-backdrop" onMouseDown={() => setHelp(false)}><section className="modal help-modal" role="dialog" aria-modal="true" aria-label={`${product.editor} 안내`} onMouseDown={event => event.stopPropagation()}><button className="modal-close" aria-label="안내 닫기" onClick={() => setHelp(false)}><X size={18}/></button><span className="eyebrow">HWPX DOCUMENT EDITOR</span><h2>{product.name}</h2><p>한글 문서를 자유롭게 작성하고 나누는 독립 오픈소스 편집기입니다. HWPX를 편집하고 HWP 5 문서를 HWPX로 가져올 수 있습니다. HWP 원본은 보존하며 복잡한 조판·일부 객체와 서식은 원본과 다를 수 있습니다.</p><div className="help-shortcuts">{commandDefinitions.filter(item => item.shortcut && !item.id.startsWith('table.')).slice(0, 18).map(item => <div key={item.id}><span>{item.label}</span><kbd>{item.shortcut}</kbd></div>)}</div><p className="help-footnote">Mac에서는 ⌘N/O/S/Z/B/I/U/F 등의 별칭도 지원합니다.<br/>미지원 객체는 표식으로 표시하고 원본 데이터는 보존합니다.<br/>HANCRAFT 독립 구현 · 소스 MIT License · 파일은 기기 안에서 처리됩니다.<br/>본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.</p></section></div>}
+    {pending && <div className="modal-backdrop"><section ref={savePrompt} tabIndex={-1} role="dialog" aria-modal="true" aria-label="저장하지 않은 변경사항" className="modal save-prompt" onKeyDown={event => {
+      if (event.key !== 'Tab') return;
+      const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled');
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (!first) event.preventDefault();
+      else if (event.shiftKey && (event.target === first || event.target === event.currentTarget)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && event.target === last) { event.preventDefault(); first.focus(); }
+    }}><div className="modal-icon"><Save size={23}/></div><h2>변경한 내용을 저장할까요?</h2><p>저장하지 않고 계속하면 지금 문서에서<br/>바꾼 내용이 사라집니다.</p>{!window.hancraft && <p>브라우저에서는 다운로드 완료를 확인할 수 없습니다. 파일을 확인한 뒤 ‘저장하지 않고 계속’을 선택해 주세요.</p>}<div className="modal-actions"><button disabled={busy} onClick={() => { pendingRevision.current++; setPending(null); cancelPending.current?.(); const behind = window.document.querySelector<HTMLElement>('.about-dialog button,.editor-dialog button'); if (behind) behind.focus(); else if (rhwpMode) studioHost.current?.querySelector('iframe')?.focus(); else editor?.view.focus(); }}>계속 편집</button><button disabled={busy} onClick={() => { pendingRevision.current++; const action = pending; setPending(null); action(); }}>저장하지 않고 계속</button><button className="primary" disabled={busy} onClick={async () => { const revision = pendingRevision.current; if (await save() && revision === pendingRevision.current) { pendingRevision.current++; const action = pending; setPending(null); action(); } }}>저장 후 계속</button></div></section></div>}
+    {help && <div className="modal-backdrop" onMouseDown={() => setHelp(false)}><section className="modal help-modal" role="dialog" aria-modal="true" aria-label={`${product.editor} 안내`} tabIndex={-1} onKeyDown={event => { if (event.key === 'Tab') { event.preventDefault(); helpClose.current?.focus(); } }} onMouseDown={event => event.stopPropagation()}><button className="modal-close" aria-label="안내 닫기" ref={helpClose} onClick={() => setHelp(false)}><X size={18}/></button><span className="eyebrow">HWPX DOCUMENT EDITOR</span><h2>{product.name}</h2><p>한글 문서를 자유롭게 작성하고 나누는 독립 오픈소스 편집기입니다. HWPX를 편집하고 HWP 5 문서를 HWPX로 가져올 수 있습니다. HWP 원본은 보존하며 복잡한 조판·일부 객체와 서식은 원본과 다를 수 있습니다.</p><div className="help-shortcuts">{commandDefinitions.filter(item => item.shortcut && !item.id.startsWith('table.')).slice(0, 18).map(item => <div key={item.id}><span>{item.label}</span><kbd>{item.shortcut}</kbd></div>)}</div><p className="help-footnote">Mac에서는 ⌘N/O/S/Z/B/I/U/F 등의 별칭도 지원합니다.<br/>미지원 객체는 표식으로 표시하고 원본 데이터는 보존합니다.<br/>HANCRAFT 독립 구현 · 소스 MIT License · 파일은 기기 안에서 처리됩니다.<br/>본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.</p></section></div>}
   </div>;
 }

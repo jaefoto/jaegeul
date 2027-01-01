@@ -9,7 +9,8 @@ function studio() {
   const execute = vi.fn(() => ({ ok: true }));
   // The production automation object has no public events property. Its
   // dispatcher shares the same WASM bridge as the document loader.
-  const automation = { options: { dispatcher: { services: { wasm } } }, execute, getContext: () => ({}) };
+  const context = { composing: false };
+  const automation = { options: { dispatcher: { services: { wasm } } }, execute, getContext: () => context };
   const scope = {
     window: { focus() {}, rhwpStudio: { automation } },
     document: { activeElement: null, addEventListener() {}, removeEventListener() {} },
@@ -23,7 +24,7 @@ function studio() {
     try { return await handlers.get('hancraft:studioEdit')!(event, action); }
     catch (error) { return { ok: false, message: (error as Error).message }; }
   };
-  return { win, electron, frame, execute, wasm, run, edit };
+  return { win, electron, frame, execute, wasm, run, edit, context };
 }
 
 it('rejects an edit before dispatch after choosing to close without saving', async () => {
@@ -67,4 +68,35 @@ it.each([false, true])('pastes only into the same document after IPC (swapped: %
   });
   expect(await edit('paste')).toMatchObject({ ok: !swapped });
   expect(win.webContents.paste).toHaveBeenCalledTimes(swapped ? 0 : 1);
+});
+
+it.each(['cut', 'paste', 'selectAll'])('조합 중 본문에서 Electron의 %s 명령을 실행하지 않습니다', async action => {
+  const { edit, execute, context, win } = studio();
+  context.composing = true;
+  const result = await edit(action);
+  expect.soft(execute).not.toHaveBeenCalled();
+  expect.soft(win.webContents.paste).not.toHaveBeenCalled();
+  expect(result).toMatchObject({ ok: false, reason: 'disabled' });
+  context.composing = false;
+  expect(await edit(action)).toMatchObject({ ok: true });
+  expect(execute).toHaveBeenCalledExactlyOnceWith(action === 'selectAll' ? 'edit:select-all' : 'edit:' + action);
+});
+
+it('붙이기 재시도 직전의 확인에 답이 없으면 붙이지 않고 까닭을 알립니다', async () => {
+  const { edit, frame, run, win } = studio();
+  frame.executeJavaScript.mockImplementationOnce(run).mockResolvedValueOnce(undefined);
+  await expect(edit('paste')).resolves.toMatchObject({ ok: false, reason: 'clipboard-unavailable' });
+  expect(win.webContents.paste).not.toHaveBeenCalled();
+});
+
+it('붙이기 요청 뒤 Electron의 재시도 전에 조합이 시작되면 중단합니다', async () => {
+  const { edit, frame, run, context, win } = studio();
+  frame.executeJavaScript.mockImplementationOnce(async code => {
+    const result = await run(code);
+    context.composing = true;
+    return result;
+  });
+  const result = await edit('paste');
+  expect(win.webContents.paste).not.toHaveBeenCalled();
+  expect(result).toMatchObject({ ok: false });
 });

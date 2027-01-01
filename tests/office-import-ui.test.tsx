@@ -9,7 +9,7 @@ import type { OfficeImportResult } from '../src/core/office-import';
 const state = vi.hoisted(() => ({
   rhwp: false, dirty: false, notifyFailed: false, missingDirty: false, bytes: new Uint8Array() as Uint8Array, epoch: 0,
   loadGate: undefined as Promise<void> | undefined,
-  convert: vi.fn<(bytes: Uint8Array, name: string) => Promise<OfficeImportResult>>(),
+  convert: vi.fn<(bytes: Uint8Array, name: string, signal: AbortSignal) => Promise<OfficeImportResult>>(),
 }));
 vi.mock('../src/editor/import-office', () => ({ importOfficeInWorker: state.convert }));
 // jsdom cannot host the native studio iframe. Keep HWPX parsing real at this boundary.
@@ -225,7 +225,7 @@ describe.each([false, true])('office import in rhwp=%s', rhwp => {
     const app = await setup();
     await app.open(inputName);
     await waitFor(() => expect(window.document.title).toBe(outputName));
-    expect(state.convert).toHaveBeenCalledExactlyOnceWith(originalOffice, inputName);
+    expect(state.convert).toHaveBeenCalledExactlyOnceWith(originalOffice, inputName, expect.any(AbortSignal));
     expect(screen.getByText(/그림과 원래 쪽 배치는 보존하지 않습니다/)).toBeDefined();
     if (!rhwp) expect(app.root.textContent).toContain('가져온 본문');
     await app.run('file.save');
@@ -286,6 +286,7 @@ describe.each([false, true])('office import in rhwp=%s', rhwp => {
     await app.open('보고서.docx');
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     await app.run('file.new');
+    await waitFor(() => expect(state.convert.mock.calls[0][2].aborted).toBe(true));
     await act(async () => { finish(converted()); });
     expect(window.document.title).toBe('새 문서.hwpx');
     expect(screen.queryByText(/그림과 원래 쪽 배치는 보존하지 않습니다/)).toBeNull();
@@ -301,6 +302,7 @@ describe.each([false, true])('office import in rhwp=%s', rhwp => {
     await app.open('보고서.docx');
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     await app.open('다른.hwpx', textDocument('나중에 연 본문'));
+    await waitFor(() => expect(state.convert.mock.calls[0][2].aborted).toBe(true));
     await waitFor(() => expect(window.document.title).toBe('다른.hwpx'));
     expect(screen.queryByText(/문서를 가져오는 중/)).toBeNull();
     await act(async () => { finish(converted()); });

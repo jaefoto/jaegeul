@@ -20,6 +20,6 @@ describe('feedback without an account', () => {
     expect(send).not.toHaveBeenCalled();
     await expect(client(async () => { throw new Error('offline'); }).sendFeedback(value)).rejects.toThrow('내용은 유지');
     await expect(client(async () => ({ status: 200, json: async () => ({ status: 'accepted', feedbackId: 'b'.repeat(32) }) })).sendFeedback(value)).rejects.toThrow('내용은 유지');
-    await expect(client(async () => ({ status: 429 })).sendFeedback(value)).rejects.toThrow('요청이 많습니다');
+    await expect(client(async () => ({ status: 429 })).sendFeedback(value)).rejects.toThrow('요청이 많습니다. 잠시 후 다시 보내 주세요.');
   });
 });

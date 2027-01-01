@@ -239,8 +239,8 @@ async function watchDestination(filePath, unprotectedCopy = false) {
 
 async function checkOriginal(filePath, revision, stat, lock, targetKey) {
   const conflict = new Error('원본 파일이 이동했거나 변경되었습니다. 다른 이름으로 저장해 주세요.');
-  if (!stat || !revision || stat.size > MAX_FILE_BYTES) throw conflict;
-  if (await diskRevision(filePath, stat, conflict, lock) !== revision) {
+  if (!stat || !revision) throw conflict;
+  if (stat.size > MAX_FILE_BYTES || await diskRevision(filePath, stat, conflict, lock) !== revision) {
     changedSources.add(identity(stat));
     changedSources.add(targetKey);
     throw conflict;
@@ -383,7 +383,7 @@ ipcMain.handle('hancraft:save', async (event, value, suggestedName, options) => 
     throw new Error('문서는 HWPX 형식으로 저장해야 합니다. 파일 이름 끝에 .hwpx를 붙여 다시 저장해 주세요. 원본은 변경하지 않았습니다.');
   }
   const target = await outputPath(result.filePath);
-  if (/\.(hwp|hml|docx|pdf)$/i.test(target)) {
+  if (path.extname(target).toLowerCase() !== '.hwpx') {
     throw new Error('연결된 원본의 형식이 다릅니다. 다른 이름으로 HWPX 문서를 저장해 주세요.');
   }
   const checkDestination = await watchDestination(target, unprotectedCopy);
@@ -517,8 +517,8 @@ ipcMain.handle('hancraft:studioEdit', async (event, action) => {
     }
     // Composition edits are already in the document but not yet in its undo history.
     // Check inside the frame so no IME event can intervene before execution.
-    if (${JSON.stringify(validated === 'undo' || validated === 'redo')} &&
-        window.rhwpStudio.automation.getContext?.().composing) {
+    if (${JSON.stringify(validated !== 'copy')} &&
+        window.rhwpStudio.automation.getContext?.()?.composing) {
       return { ok: false, reason: 'disabled' };
     }
     if (${JSON.stringify(validated)} !== 'paste') return window.rhwpStudio.automation.execute(${JSON.stringify(validated === 'selectAll' ? 'edit:select-all' : `edit:${validated}`)});
@@ -536,12 +536,13 @@ ipcMain.handle('hancraft:studioEdit', async (event, action) => {
   // execCommand('paste') is blocked by Chromium even with a user gesture.
   // Electron's native paste reaches the focused studio and its rich paste/undo handlers.
   if (nativePaste) {
-    if (pasteEpoch !== undefined) {
-      const current = await frame.executeJavaScript(epoch);
-      requireEditing();
-      if (current !== pasteEpoch)
-        return { ok: false, reason: 'clipboard-unavailable', message: '문서가 바뀌었습니다. 붙여넣을 위치를 다시 선택해 주세요.' };
-    }
+    // 첫 요청과 네이티브 붙이기 사이에도 조합이 시작되거나 문서가 바뀔 수 있습니다.
+    const current = await frame.executeJavaScript(
+      `[${epoch}, window.rhwpStudio?.automation?.getContext?.()?.composing]`);
+    requireEditing();
+    if (current?.[1]) return { ok: false, reason: 'disabled' };
+    if (!current || current[0] !== pasteEpoch)
+      return { ok: false, reason: 'clipboard-unavailable', message: '문서가 바뀌었습니다. 붙여넣을 위치를 다시 선택해 주세요.' };
     if (!window || window.isDestroyed() || frame !== window.webContents.focusedFrame)
       return { ok: false, reason: 'clipboard-unavailable', message: '문서 본문을 누른 뒤 다시 붙여넣어 주세요.' };
     requireLicense('edit.paste');

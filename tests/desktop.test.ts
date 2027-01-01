@@ -931,7 +931,8 @@ describe('licensed studio clipboard routing', () => {
     const edit = handlers.get('hancraft:studioEdit');
     expect(edit).toBeTypeOf('function');
     await expect(edit!(event, action)).resolves.toEqual({ ok: true });
-    expect(frame.executeJavaScript).toHaveBeenCalledTimes(1);
+    // 붙이기는 네이티브 명령 직전에 조합과 문서를 한 번 더 확인합니다.
+    expect(frame.executeJavaScript).toHaveBeenCalledTimes(action === 'paste' ? 2 : 1);
     expect(frame.executeJavaScript.mock.calls[0][1]).toBe(true);
     expect(execute).toHaveBeenCalledExactlyOnceWith(action === 'selectAll' ? 'edit:select-all' : `edit:${action}`);
     expect(execCommand).not.toHaveBeenCalled();

@@ -45,7 +45,7 @@ afterEach(() => { vi.restoreAllMocks(); delete require.cache[modulePath]; });
 
 const id = sha(path.join(directory, file) + '#0').slice(0, 24);
 const revision = sha(path.join(directory, file) + '\0' + font.length + '\0' + '0\n').slice(0, 24);
-const catalog = { revision, faces: [{ id, ...face }], substitution: null };
+const catalog = { revision, faces: [{ id, ...face, bundled: true }], substitution: null };
 
 
 it('builds the same catalog without reading compressed font bodies until the face is requested', async () => {

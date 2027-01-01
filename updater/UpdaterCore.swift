@@ -219,7 +219,10 @@ final class UpdaterCore {
     static func originalLocation(_ app: URL) -> URL {
         var info = statfs()
         guard app.pathComponents.contains("AppTranslocation"), statfs(app.path, &info) == 0 else { return app }
-        return URL(fileURLWithPath: withUnsafeBytes(of: &info.f_mntfromname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) })
+        // 같은 이름의 일반 폴더에서는 연결 원본이 앱이 아니라 디스크 장치입니다.
+        let source = withUnsafeBytes(of: &info.f_mntfromname) { String(bytes: $0.prefix { $0 != 0 }, encoding: .utf8) }
+        guard let source, source.hasPrefix("/"), source.hasSuffix(".app") else { return app }
+        return URL(fileURLWithPath: source)
     }
     private func requireStopped(_ app: URL) throws {
         guard !isRunning(app) else { throw UpdateFailure(message: "재글이 실행 중입니다. 문서를 저장하고 재글을 종료(Dock에서 우클릭 후 종료 클릭) 후 다시 시도해주세요.") }

@@ -46,7 +46,7 @@ export function FeedbackDialog({ draft, onDraft, onClose }: { draft: Draft; onDr
       <textarea ref={text} id="feedback-message" aria-describedby="feedback-help feedback-privacy" maxLength={2000} rows={7} value={draft.message} disabled={busy} onChange={event => {
         onDraft({ requestId: '', message: event.target.value }); setError('');
       }} placeholder="어떤 작업 중에 불편했는지 알려 주시면 도움이 됩니다."/>
-      <p className="feedback-count">{Array.from(draft.message).length.toLocaleString()} / 2,000자</p>
+      <p className="feedback-count">{draft.message.length.toLocaleString()} / 2,000자</p>
       <p id="feedback-privacy">{SENT_WITH} 함께 전달됩니다. 문서 내용이나 파일은 자동 첨부되지 않습니다. 비밀번호·제품키 등 민감한 정보는 적지 마세요.</p>
       <p className="feedback-version">재글 {metadata.version}</p>
       {busy && <p role="status">보내는 중…</p>}

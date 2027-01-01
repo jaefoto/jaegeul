@@ -289,3 +289,25 @@ describe('native save-and-quit intent', () => {
     expect(app.quitAfterSave).not.toHaveBeenCalled();
   });
 });
+
+it('저장 중 요청한 다른 이름으로 저장이 생략되면 첫 저장 결과와 구분해 알립니다', async () => {
+  const app = await setup();
+  await app.open();
+  app.edit('원본에만 저장된 글');
+  let finish!: (result: Saved) => void;
+  app.override(() => new Promise(resolve => { finish = resolve; }));
+  await app.run('file.save');
+  await app.run('file.saveAs');
+  expect(app.requests).toHaveLength(1);
+  expect.soft(screen.queryByRole('alert')?.textContent).toContain('다른 이름으로 저장');
+  await act(async () => { finish({ path: originalPath, name: 'original.hwpx', revision: savedRevision }); });
+  await app.saved();
+  const message = screen.queryByRole('alert')?.textContent;
+  expect.soft(message).toContain('저장했습니다');
+  expect.soft(message).toContain('다른 이름으로 저장');
+  app.override(undefined);
+  app.destination(otherPath);
+  await app.run('file.saveAs');
+  expect(app.writes.has(otherPath)).toBe(true);
+  expect(screen.queryByRole('alert')).toBeNull();
+});

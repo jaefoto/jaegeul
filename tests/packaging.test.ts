@@ -104,7 +104,7 @@ describe('portable Mac packaging', () => {
     for (const target of [destination, `${destination}.zip`]) {
       if (target.endsWith('.zip')) { await rm(destination, { recursive: true }); await writeFile(target, 'preserved-zip'); }
       const result = childProcess.spawnSync(process.execPath, [path.join(scripts, 'package.mjs')], {
-        encoding: 'utf8', env: { ...process.env, HANCRAFT_PACKAGE_ARCH: 'arm64' },
+        encoding: 'utf8', env: { ...process.env, HANCRAFT_PACKAGE_ARCH: 'arm64', ELECTRON_OVERRIDE_DIST_PATH: path.join(directory, 'missing-runtime') },
       });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('already exists');

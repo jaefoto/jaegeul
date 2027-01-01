@@ -126,3 +126,75 @@ it.each(['composing', 'missing'] as const)('defers Studio writes and closing whi
   expect(closeAfterSave).toHaveBeenCalledOnce();
   expect(await canClose()).toBe(true);
 });
+
+it.each(['undo', 'redo'])('한글 조합 중에는 브라우저 편집기에서 %s 명령이 글을 바꾸지 않습니다', async action => {
+  const { run, canvas } = await open(false);
+  const { editor } = canvas;
+  act(() => { editor.commands.insertContent('가나다'); });
+  if (action === 'redo') await run('edit.undo');
+  const before = editor.getJSON();
+  fireEvent.compositionStart(canvas);
+  expect(editor.view.composing).toBe(true);
+  await run('edit.' + action);
+  expect(editor.getJSON()).toEqual(before);
+  fireEvent.compositionEnd(canvas);
+  await run('edit.' + action);
+  expect(editor.getText()).toBe(action === 'undo' ? '' : '가나다');
+});
+
+it.each(['file.new', 'help.shortcuts'])('%s 창 뒤에 초점이 남은 편집기에도 되돌리기가 전달되지 않습니다', async id => {
+  const { run, canvas } = await open(false);
+  act(() => { canvas.editor.commands.insertContent('편집 중'); canvas.focus(); });
+  await run(id);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: id === 'file.new' ? '계속 편집' : '안내 닫기' }));
+  // 창을 연 뒤 바깥에서 본문으로 초점을 옮겨도 단축키 차단은 유지해야 합니다.
+  act(() => { canvas.focus(); });
+  expect(document.activeElement).toBe(canvas);
+  fireEvent.keyDown(canvas, { key: 'z', code: 'KeyZ', ctrlKey: true });
+  expect(canvas.editor.getText()).toBe('편집 중');
+  fireEvent.click(screen.getByRole('button', { name: id === 'file.new' ? '계속 편집' : '안내 닫기' }));
+  fireEvent.keyDown(canvas, { key: 'z', code: 'KeyZ', ctrlKey: true });
+  expect(canvas.editor.getText()).toBe('');
+});
+
+it.each(['insert.pageBreak', 'edit.selectAll', 'format.fontSizeIncrease'])('조합 중 메뉴에서 %s 명령이 와도 본문과 선택을 유지합니다', async id => {
+  const { run, canvas } = await open(false);
+  const { editor } = canvas;
+  act(() => {
+    editor.commands.insertContent('한글 입력');
+    editor.commands.setTextSelection({ from: 1, to: 3 });
+  });
+  const snapshot = () => ({ doc: editor.getJSON(), selection: editor.state.selection.toJSON() });
+  const before = snapshot();
+  fireEvent.compositionStart(canvas);
+  expect(editor.view.composing).toBe(true);
+  await run(id);
+  expect(snapshot()).toEqual(before);
+  fireEvent.compositionEnd(canvas);
+  await run(id);
+  expect(snapshot()).not.toEqual(before);
+});
+
+it.each([
+  ['file.new', '저장하지 않은 변경사항', '계속 편집'],
+  ['help.shortcuts', /안내/, '안내 닫기'],
+] as const)('%s 창에서 Enter가 뒤 문서의 글을 지우지 않고 닫으면 선택이 복원됩니다', async (id, name, close) => {
+  const { run, canvas } = await open(false);
+  const { editor } = canvas;
+  act(() => {
+    editor.commands.insertContent('앞 한글 뒤');
+    editor.commands.setTextSelection({ from: 3, to: 5 });
+    editor.view.focus();
+  });
+  expect(document.getSelection()?.toString()).toBe('한글');
+  const before = editor.getJSON();
+  await run(id);
+  const prompt = screen.getByRole('dialog', { name });
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter', keyCode: 13 });
+  expect(editor.getJSON()).toEqual(before);
+  expect(prompt.contains(document.activeElement)).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: close }));
+  expect(document.activeElement).toBe(canvas);
+  expect(document.getSelection()?.toString()).toBe('한글');
+});

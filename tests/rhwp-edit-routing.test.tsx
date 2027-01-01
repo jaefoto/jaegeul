@@ -67,3 +67,27 @@ it.each(['undo', 'redo'])('protects an active studio composition from SDK %s', a
   await app.native('edit.' + action);
   expect(state.execute).toHaveBeenCalledExactlyOnceWith('edit:' + action, undefined, { allowDialog: true });
 });
+
+it.each([
+  ['insert.pageBreak', 'page:break'], ['format.fontSizeIncrease', 'format:font-size-increase'],
+  ['edit.selectAll', 'edit:select-all'], ['edit.cut', 'edit:cut'], ['edit.paste', 'edit:paste'],
+])('조합이 끝나야 메뉴의 %s 명령을 SDK에 전달합니다', async (id, mapped) => {
+  const app = await setup();
+  delete window.hancraft!.studioEditAction;
+  state.composing = true;
+  await app.native(id);
+  expect(state.execute).not.toHaveBeenCalled();
+  state.composing = false;
+  await app.native(id);
+  expect(state.execute).toHaveBeenCalledExactlyOnceWith(mapped, undefined, { allowDialog: true });
+});
+
+it.each(['edit.findNext', 'edit.findPrevious'])('조합이 끝나야 메뉴의 %s 명령으로 선택을 옮깁니다', async id => {
+  const app = await setup();
+  state.composing = true;
+  await app.native(id);
+  expect(state.execute).not.toHaveBeenCalled();
+  state.composing = false;
+  await app.native(id);
+  expect(state.execute).toHaveBeenCalledExactlyOnceWith('edit:find-again', expect.anything(), { allowDialog: true });
+});

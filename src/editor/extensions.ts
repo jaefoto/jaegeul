@@ -231,7 +231,7 @@ const HwpxLayout = Extension.create({
       const align = ['top', 'middle', 'bottom'].includes(String(value.verticalAlign)) ? value.verticalAlign : 'top';
       const background = /^#[\da-f]{6}$/i.test(String(value.backgroundColor)) ? `;background-color:${value.backgroundColor}` : '';
       const borders = value.borderTopWidth !== undefined ? ';border:0;position:relative;--hwpx-cell-border-display:block;' + ['Top', 'Right', 'Bottom', 'Left'].map(side => {
-        const line = ['solid', 'dashed', 'dotted', 'double'].includes(String(value[`border${side}Style`])) ? value[`border${side}Style`] : 'solid';
+        const line = ['solid', 'dashed', 'dotted', 'double', 'ridge', 'groove', 'outset', 'inset'].includes(String(value[`border${side}Style`])) ? value[`border${side}Style`] : 'solid';
         const colour = /^#[\da-f]{6}$/i.test(String(value[`border${side}Color`])) ? value[`border${side}Color`] : '#000000';
         return `--hwpx-border-${side.toLowerCase()}:${dimension(value[`border${side}Width`])}px ${line} ${colour}`;
       }).join(';') : '';

@@ -22,6 +22,7 @@ export const child = (el: XmlElement, local: string) => elements(el, local)[0] a
 
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 function decode(raw: string, at: number): string {
+  if (!raw.includes('&')) return raw;
   return raw.replace(/&([^;&<]*);/g, (_, ref: string) => {
     if (ref[0] === '#') {
       const code = ref[1] === 'x' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
@@ -44,6 +45,9 @@ const TAG_END = /\s*(\/?)>/y;
 
 export function parseXml(src: string): XmlElement {
   const stack: XmlElement[] = [];
+  // Repeated layout elements often have exactly the same attributes. Cache only
+  // complete, validated tag tails, for this parse only. Each node owns its attrs.
+  const recent = new Map<string, { tail: string; attrs: Record<string, string>; closed: boolean }>();
   let root: XmlElement | undefined;
   let i = src.charCodeAt(0) === 0xfeff ? 1 : 0;
   const need = (token: string, from: number) => {
@@ -85,23 +89,36 @@ export function parseXml(src: string): XmlElement {
       const name = NAME.exec(src)?.[0];
       if (!name) throw new Error(`잘못된 태그(${i})`);
       const el: XmlElement = { name, attrs: {}, children: [], start: i, openEnd: 0, closeStart: 0, end: 0 };
-      let at = NAME.lastIndex;
-      for (;;) {
-        ATTR.lastIndex = at;
-        const m = ATTR.exec(src);
-        if (!m) break;
-        el.attrs[m[1]] = decode(m[2] ?? m[3], at);
-        at = ATTR.lastIndex;
+      const start = NAME.lastIndex;
+      const last = recent.get(name);
+      let closed: boolean;
+      if (last && src.startsWith(last.tail, start)) {
+        el.attrs = { ...last.attrs };
+        el.openEnd = start + last.tail.length;
+        closed = last.closed;
+      } else {
+        let at = start;
+        for (;;) {
+          ATTR.lastIndex = at;
+          const m = ATTR.exec(src);
+          if (!m) break;
+          el.attrs[m[1]] = decode(m[2] ?? m[3], at);
+          at = ATTR.lastIndex;
+        }
+        TAG_END.lastIndex = at;
+        const close = TAG_END.exec(src);
+        if (!close) throw new Error(`잘못된 속성 또는 태그 끝(${at})`);
+        el.openEnd = TAG_END.lastIndex;
+        closed = !!close[1];
+        if (at > start && el.openEnd - start <= 1024 && (last || recent.size < 128)) {
+          recent.set(name, { tail: src.slice(start, el.openEnd), attrs: el.attrs, closed });
+        }
       }
-      TAG_END.lastIndex = at;
-      const close = TAG_END.exec(src);
-      if (!close) throw new Error(`잘못된 속성 또는 태그 끝(${at})`);
-      el.openEnd = TAG_END.lastIndex;
       const parent = stack.at(-1);
       if (parent) parent.children.push(el);
       else if (root) throw new Error('루트 요소가 둘 이상입니다');
       else root = el;
-      if (close[1]) el.closeStart = el.end = el.openEnd;
+      if (closed) el.closeStart = el.end = el.openEnd;
       else stack.push(el);
       i = el.openEnd;
     }
@@ -117,9 +134,15 @@ export const startTag = (el: XmlElement, attrs = el.attrs) => `<${el.name}${attr
 /** First element/attribute prefix used without an in-scope xmlns declaration, or undefined if all are bound. */
 export function unboundPrefix(root: XmlElement): string | undefined {
   const walk = (el: XmlElement, scope: Set<string>): string | undefined => {
-    const declared = Object.keys(el.attrs).filter(k => k.startsWith('xmlns:')).map(k => k.slice(6));
-    const inner = declared.length ? new Set([...scope, ...declared]) : scope;
-    for (const name of [el.name, ...Object.keys(el.attrs)]) {
+    let inner = scope;
+    const names = Object.keys(el.attrs);
+    for (const key of names) {
+      if (!key.startsWith('xmlns:')) continue;
+      if (inner === scope) inner = new Set(scope);
+      inner.add(key.slice(6));
+    }
+    for (let i = -1; i < names.length; i++) {
+      const name = i < 0 ? el.name : names[i];
       const colon = name.indexOf(':');
       const prefix = colon > 0 ? name.slice(0, colon) : '';
       if (prefix && prefix !== 'xmlns' && !inner.has(prefix)) return prefix;

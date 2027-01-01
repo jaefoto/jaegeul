@@ -118,7 +118,7 @@ function oldCopy(list: string) {
   const source = new HwpDocument(readFileSync('tests/fixtures/hwp/10-import.hwp'));
   try {
     const files = unzipSync(source.exportHwpx());
-    files[header] = strToU8(strFromU8(files[header]).replace('<hh:refList></hh:refList>', list));
+    files[header] = strToU8(strFromU8(files[header]).replace(/<hh:refList>.*<\/hh:refList>/s, list));
     return zipSync(files);
   } finally { source.free(); }
 }

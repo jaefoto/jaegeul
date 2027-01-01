@@ -63,3 +63,21 @@ it('restores legacy checkbox state when Word stores a blank placeholder result',
   expect(spacedGlyph.value).toBe(' ☑동의');
   expect(spacedGlyph.warnings).toHaveLength(1);
 });
+
+it('확인란의 기호가 공백이면 원래 선택을 복원하고 실제 기호는 중복하지 않습니다', async () => {
+  const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  const cached = (font: string, code: string) => checkbox(1, '<w:checked/>').replace(end,
+    `<w:r><w:fldChar w:fldCharType="separate"/><w:sym w:font="${font}" w:char="${code}"/></w:r>` + end);
+  expect((await reopen(cached('Wingdings', 'F0FC'))).value).toBe('\uf0fc');
+  expect((await reopen(cached('Symbol', 'F020'))).value).toBe('☑');
+});
+
+it.each(['20', 'F020'])('Wingdings 공백 %s가 확인란의 선택을 가리지 않습니다', async code => {
+  const cached = (id: number, state: string) => {
+    const end = '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+    return checkbox(id, state).replace(end, `<w:r><w:fldChar w:fldCharType="separate"/><w:sym w:font="Wingdings" w:char="${code}"/></w:r>` + end);
+  };
+  const result = await reopen(cached(1, '<w:checked/>') + run('동의 ') + cached(2, '<w:checked w:val="0"/>') + run('거부'));
+  expect(result.value).toBe('☑동의 ☐거부');
+  expect(result.warnings).toHaveLength(1);
+});

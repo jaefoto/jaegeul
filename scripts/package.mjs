@@ -14,15 +14,6 @@ const architecture = packageArchitecture(process.env.HANCRAFT_PACKAGE_ARCH);
 const stage = path.join(root, `.package-stage-${architecture}`);
 const metadata = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const electronVersion = require('electron/package.json').version;
-let minimumMacOSVersion;
-if (process.platform === 'darwin') {
-  const runtimePlist = path.resolve(require('electron'), '..', '..', 'Info.plist');
-  const minimum = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print LSMinimumSystemVersion', runtimePlist], { encoding: 'utf8' });
-  if (minimum.status !== 0 || !/^\d+(\.\d+){1,2}$/.test(minimum.stdout.trim()))
-    throw new Error('Cannot determine the Electron runtime minimum macOS version.');
-  minimumMacOSVersion = minimum.stdout.trim();
-  console.log(`Minimum macOS: ${minimumMacOSVersion}`);
-}
 
 // Keep the actual licenses of bundled production dependencies in the artifact.
 const lock = JSON.parse(await readFile(path.join(root, 'package-lock.json'), 'utf8'));
@@ -39,6 +30,17 @@ async function requireUnused(target) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 for (const target of new Set([destination, `${destination}.zip`, generatedDestination])) await requireUnused(target);
+
+let minimumMacOSVersion;
+if (process.platform === 'darwin') {
+  const runtimePlist = path.resolve(require('electron'), '..', '..', 'Info.plist');
+  const minimum = spawnSync('/usr/libexec/PlistBuddy', ['-c', 'Print LSMinimumSystemVersion', runtimePlist], { encoding: 'utf8' });
+  if (minimum.status !== 0 || !/^\d+(\.\d+){1,2}$/.test(minimum.stdout.trim()))
+    throw new Error('Cannot determine the Electron runtime minimum macOS version.');
+  minimumMacOSVersion = minimum.stdout.trim();
+  console.log(`Minimum macOS: ${minimumMacOSVersion}`);
+}
+
 // signingIdentity '-'는 이름과 메일이 들어가지 않는 로컬 서명이다.
 if (!product.icons?.mac || !product.icons?.png) throw new Error('새 브랜드 PNG/ICNS 경로를 product.json에 확정한 뒤 포장해 주세요.');
 const notices = ['# Third-party notices\n\nElectron and Chromium notices: LICENSE.electron.txt and LICENSES.chromium.html in the same Contents/Resources folder as app.asar.\n\n본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.\n'];
@@ -65,6 +67,14 @@ if (process.platform === 'darwin') {
     const built = spawnSync(process.execPath, [path.join(root, 'scripts/build-updater.mjs')], { cwd: root, stdio: 'inherit' });
     if (built.status !== 0) throw new Error('Updater build failed');
   }
+  // 같은 버전 번호의 다른 판이나 이전 피드 설정을 담은 빌드를 재사용하지 않습니다.
+  const contents = path.join(updaterApp, 'Contents');
+  const info = key => spawnSync('/usr/libexec/PlistBuddy', ['-c', `Print ${key}`, path.join(contents, 'Info.plist')], { encoding: 'utf8' }).stdout?.trim();
+  const embedded = JSON.parse(await readFile(path.join(contents, 'Resources/update-config.json'), 'utf8'));
+  const config = JSON.parse(await readFile(path.join(root, 'updater/update-config.json'), 'utf8'));
+  if (info('CFBundleIdentifier') !== product.updaterBundleId || info('CFBundleShortVersionString') !== updaterVersion ||
+      embedded.feedURL !== config.feedURL || embedded.publicKey !== config.publicKey)
+    throw new Error('Updater identity, version or feed configuration mismatch. Rebuild the updater.');
 }
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage);

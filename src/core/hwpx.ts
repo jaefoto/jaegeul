@@ -58,7 +58,7 @@ export function saveHwpx(document: HwpxDocument, content: JSONContent): Uint8Arr
   if (content?.type !== 'doc') throw new HwpxError('UNSUPPORTED_EDIT', '저장할 문서 내용이 올바르지 않습니다.');
   const pkg = load(document.source);
   const page = pageChanges(content.attrs?.pageSettings, pkg.page);
-  if (same(content, pkg.content) && !page) return document.source;
+  if (!page && (content.content?.length ?? 0) === (pkg.content.content?.length ?? 0) && same(content, pkg.content)) return document.source;
 
   const writer = new Writer(pkg);
   const blocks = flatten(content.content ?? []);
@@ -470,10 +470,11 @@ function load(bytes: Uint8Array): Package {
   if (!sectionPaths.length) throw new HwpxError('NOT_HWPX', '본문(section) XML이 없는 HWPX 문서입니다.');
 
   const header = readXml(files, HEADER);
+  const prefix = `${fingerprint(bytes)}:`;
   const pkg: Package = {
     images: Object.create(null), imagePaths: new Map(),
-    files, stored, header: new Header(header.src, header.root, `${fingerprint(bytes)}:`), sections: [], content: { type: 'doc' }, warnings: [],
-    textWidth: 42520, maxId: 0, fingerprint: `${fingerprint(bytes)}:`, paras: new Map(), tables: new Map(), cells: new Map(), objects: new Map(), labels: new Map(),
+    files, stored, header: new Header(header.src, header.root, prefix), sections: [], content: { type: 'doc' }, warnings: [],
+    textWidth: 42520, maxId: 0, fingerprint: prefix, paras: new Map(), tables: new Map(), cells: new Map(), objects: new Map(), labels: new Map(),
   };
   if (files['Contents/content.hpf']) {
     const manifest = readXml(files, 'Contents/content.hpf').root;
@@ -625,13 +626,13 @@ class Reader {
       const charPr = run.attrs.charPrIDRef ?? '0';
       if (!charIds.includes(charPr)) charIds.push(charPr);
       let marks = pkg.header.marksOf(charPr, tables.length);
-      const runAttrs = { ...namespaces(p), ...run.attrs };
+
       const object = (el: XmlElement, t?: XmlElement): JSONContent => {
         const ref = `${id}.o${objects++}`;
         const label = labelOf(el);
         pkg.objects.set(ref, {
           xml: src.slice(el.start, el.end), label,
-          open: `<${run.name}${attrString(runAttrs)}>` + (t ? startTag(t) : ''),
+          open: `<${run.name}${attrString({ ...namespaces(p), ...run.attrs })}>` + (t ? startTag(t) : ''),
           close: (t ? `</${t.name}>` : '') + `</${run.name}>`,
         });
         pkg.labels.set(label, (pkg.labels.get(label) ?? 0) + 1);
@@ -652,7 +653,7 @@ class Reader {
             else { inline.push(object(c, item)); text += OBJECT_CHAR; }
           }
         } else if (name === 'tbl') {
-          tables.push(this.table(item, `${id}.t${tables.length}`, runAttrs, src));
+          tables.push(this.table(item, `${id}.t${tables.length}`, { ...namespaces(p), ...run.attrs }, src));
           // Tables become separate blocks. Keep the text on either side
           // distinct even when both sides are in the same source run.
           marks = pkg.header.marksOf(charPr, tables.length);
@@ -1054,10 +1055,18 @@ class Header {
     const fill = kids(this.refList && child(this.refList, 'borderFills'), 'borderFill').find(fill => fill.attrs.id === id);
     if (!fill) return {};
     const background = parseColor(child(child(fill, 'fillBrush') ?? fill, 'winBrush')?.attrs.faceColor);
+    // HWPX 표 테두리의 DASH는 점선, DOT는 파선입니다. CSS에는 쇄선·삼중선·물결선이
+    // 없어 편집 화면에서만 가장 가까운 종류로 표시하고 원본 선 정보는 그대로 둡니다.
+    const styles: Record<string, string> = {
+      SOLID: 'solid', DASH: 'dotted', DOT: 'dashed', CIRCLE: 'dotted',
+      DASH_DOT: 'dashed', DASH_DOT_DOT: 'dashed', LONG_DASH: 'dashed',
+      DOUBLE: 'double', DOUBLE_SLIM: 'double', SLIM_THICK: 'double', THICK_SLIM: 'double',
+      SLIM_THICK_SLIM: 'double', DOUBLE_WAVE: 'double', WAVE: 'solid',
+      THICK3D: 'ridge', THICKREV3D: 'groove', '3D': 'outset', REV3D: 'inset',
+    };
     return { ...(background && background !== 'NONE' ? { backgroundColor: background } : {}), ...Object.fromEntries(['Top', 'Right', 'Bottom', 'Left'].flatMap(side => {
       const border = child(fill, side.toLowerCase() + 'Border')?.attrs;
       const width = /^(\d+(?:\.\d+)?)\s*(mm|pt)$/.exec(border?.width ?? '');
-      const styles: Record<string, string> = { SOLID: 'solid', DASH: 'dashed', DOT: 'dotted', DOUBLE: 'double' };
       return [
         [`border${side}Width`, border?.type !== 'NONE' && width ? Number(width[1]) * (width[2] === 'mm' ? 96 / 25.4 : 96 / 72) : 0],
         [`border${side}Style`, styles[border?.type ?? ''] ?? 'solid'],
@@ -1174,7 +1183,7 @@ const penOf = (marks: JSONContent['marks']) => {
 };
 const same = (a: JSONContent, b: JSONContent) => JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 
-const INLINE = new Set(['text', 'hardBreak', 'hwpxObject']);
+const INLINE = new Set(['text', 'hardBreak', 'hwpxObject', 'hwpxEquation']);
 /** Reduce blocks HWPX has no equivalent for (headings, lists, quotes...) to paragraphs, keeping their text. */
 function flatten(nodes: JSONContent[]): JSONContent[] {
   return nodes.flatMap(node => {
@@ -1383,11 +1392,27 @@ class Writer {
         this.used.add(ref);
         flush();
         parts.push(object.open + object.xml + object.close);
+      } else if (c.type === 'hwpxEquation') {
+        flush();
+        parts.push(`<${hp}run charPrIDRef="${base}">${this.equation(c, hp)}</${hp}run>`);
       }
     }
     flush();
     if (!parts.length) parts.push(`<${hp}run charPrIDRef="${base}"><${hp}t/></${hp}run>`);
     return `<${name}${attrString(attrs)}>${parts.join('')}${orig?.extras ?? ''}</${name}>`;
+  }
+
+  /** A new equation in the layout the document engine itself writes for an inserted one. */
+  private equation(node: JSONContent, hp: string): string {
+    const { script, width, height, baseUnit } = node.attrs ?? {};
+    const size = (v: unknown, max: number) => Number.isInteger(v) && (v as number) > 0 && (v as number) <= max;
+    if (typeof script !== 'string' || !script.trim() || script.length > 8000 || script.replace(INVALID_XML_CHARS, '') !== script || !size(width, 10_000_000) || !size(height, 10_000_000) || !size(baseUnit, 100_000))
+      throw new HwpxError('UNSUPPORTED_EDIT', '수식 정보가 올바르지 않아 원본을 보호하기 위해 저장을 멈췄습니다.');
+    return `<${hp}equation id="${this.newId()}" zOrder="0" numberingType="EQUATION" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" version="Equation Version 60" baseLine="85" textColor="#000000" baseUnit="${baseUnit}" lineMode="CHAR" font="HYhwpEQ">`
+      + `<${hp}sz width="${width}" widthRelTo="ABSOLUTE" height="${height}" heightRelTo="ABSOLUTE" protect="0"/>`
+      + `<${hp}pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>`
+      + `<${hp}outMargin left="56" right="56" top="0" bottom="0"/><${hp}shapeComment>수식입니다.</${hp}shapeComment>`
+      + `<${hp}script>${escapeText(script)}</${hp}script></${hp}equation>`;
   }
 
   private tableParagraph(nodes: JSONContent[], template: OrigPara | undefined): string {
@@ -1517,7 +1542,7 @@ class Writer {
 const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 const OBJECT_CHAR = '\uFFFC';
 const plainText = (node: JSONContent) => (node.content ?? [])
-  .map(c => c.type === 'text' ? c.text ?? '' : c.type === 'hardBreak' ? '\n' : c.type === 'hwpxObject' ? OBJECT_CHAR : '').join('');
+  .map(c => c.type === 'text' ? c.text ?? '' : c.type === 'hardBreak' ? '\n' : c.type === 'hwpxObject' || c.type === 'hwpxEquation' ? OBJECT_CHAR : '').join('');
 
 /** For each tab in `after`, the ordinal of the same tab in `before`, or -1 for a newly typed tab.
  *  Tabs are paired in order (weighted LCS over the tabs only) by how much of the text around them matches,

@@ -232,7 +232,7 @@ async function buildFontIndex() {
         seenPostscript.add(face.postscriptName);
         const id = createHash('sha256').update(`${file}#${faceIndex}`).digest('hex').slice(0, 24);
         locations.set(id, { file, faceIndex });
-        faces.push({ id, ...face });
+        faces.push({ id, ...face, bundled: isBundled });
       }
     } catch { /* unreadable font file: skip */ }
     finally { await handle?.close(); }

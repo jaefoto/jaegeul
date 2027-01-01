@@ -81,6 +81,25 @@ it('exposes actual cell border width, colour and line type without changing sour
   expect(saveHwpx(document, editor.getJSON())).toEqual(document.source);
 });
 
+it.each([
+  ['DASH', 'dotted'], ['DOT', 'dashed'], ['CIRCLE', 'dotted'],
+  ['DASH_DOT', 'dashed'], ['DASH_DOT_DOT', 'dashed'], ['LONG_DASH', 'dashed'],
+  ['DOUBLE', 'double'], ['DOUBLE_SLIM', 'double'], ['SLIM_THICK', 'double'],
+  ['THICK_SLIM', 'double'], ['SLIM_THICK_SLIM', 'double'], ['DOUBLE_WAVE', 'double'],
+  ['THICK3D', 'ridge'], ['THICKREV3D', 'groove'], ['3D', 'outset'], ['REV3D', 'inset'],
+  ['SOLID', 'solid'], ['UNKNOWN', 'solid'],
+] as const)('%s 표 테두리의 편집 화면 표시와 원본 바이트를 확인합니다', (type, style) => {
+  const files = unzipSync(bytes('03-table.hwpx'));
+  files['Contents/header.xml'] = strToU8(strFromU8(files['Contents/header.xml']).replaceAll('topBorder type="SOLID"', `topBorder type="${type}"`));
+  const document = openHwpx(zipSync(files));
+  const cell = nodes(document.content).find(n => n.type === 'tableCell')!;
+  expect(cell.attrs?.hwpxCellLayout).toMatchObject({ borderTopStyle: style });
+  editor = new Editor({ extensions: createEditorExtensions(), content: document.content });
+  const css = editor.view.dom.querySelector('td')!.style.getPropertyValue('--hwpx-border-top');
+  expect(css.split(' ')).toContain(style);
+  expect(saveHwpx(document, editor.getJSON())).toEqual(document.source);
+});
+
 it.each(readdirSync('samples').filter(name => name.endsWith('.hwpx')))('display metadata keeps no-op editor bytes identical: %s', name => {
   const document = openHwpx(bytes(name));
   editor = new Editor({ extensions: createEditorExtensions(), content: document.content });

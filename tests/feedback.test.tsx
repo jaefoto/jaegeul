@@ -10,6 +10,12 @@ function Harness() {
 }
 afterEach(() => { cleanup(); delete window.hancraft; });
 describe('in-app feedback', () => {
+  it('counts emoji in the same units as the input limit', () => {
+    render(<Harness/>);
+    const input = screen.getByLabelText('피드백 내용') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '😀'.repeat(1000) } });
+    expect(screen.getByText(`${input.maxLength.toLocaleString()} / 2,000자`)).toBeTruthy();
+  });
   it('rejects blank input, retains a closed draft, retries the same ID and confirms only accepted feedback', async () => {
     const sendFeedback = vi.fn().mockRejectedValueOnce(new Error('연결 실패')).mockImplementation(async value => ({ status: 'accepted', feedbackId: value.requestId }));
     window.hancraft = { sendFeedback } as any;

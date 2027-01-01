@@ -6,7 +6,7 @@ function createLicenseClient({ onState = () => {}, clientInfo, url = feedbackUrl
     allows: () => true, start() { onState({ status: 'active' }); }, dispose() {},
     async sendFeedback(value) {
       if (typeof value?.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(value.requestId) ||
-          typeof value.message !== 'string' || !value.message.trim() || Array.from(value.message).length > 2000) {
+          typeof value.message !== 'string' || !value.message.trim() || value.message.length > 2000) {
         throw new Error('피드백은 1~2,000자로 작성해 주세요.');
       }
       const { requestId, message } = value;
