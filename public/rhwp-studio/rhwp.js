@@ -5325,6 +5325,28 @@ export class HwpDocument {
         }
     }
     /**
+     * @param {number} section_idx
+     * @returns {string}
+     */
+    getPageDefVariants(section_idx) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.hwpdocument_getPageDefVariants(this.__wbg_ptr, section_idx);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * 본문(flow) 그림의 배치 정보만 작은 JSON 으로 반환한다 (Task #3315).
      *
      * 전체 레이어 트리를 받아 flow 그림을 걸러내던 studio 경로를 대체한다. 바이트는 빠져
@@ -8185,68 +8207,16 @@ export class HwpDocument {
      * 반환값: JSON `{"ok":true,"paraIdx":<merged_para_idx>,"charOffset":<merge_point>}`
      * @param {number} section_idx
      * @param {number} para_idx
+     * @param {string | null} [split_meta]
      * @returns {string}
      */
-    mergeParagraph(section_idx, para_idx) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const ret = wasm.hwpdocument_mergeParagraph(this.__wbg_ptr, section_idx, para_idx);
-            var ptr1 = ret[0];
-            var len1 = ret[1];
-            if (ret[3]) {
-                ptr1 = 0; len1 = 0;
-                throw takeFromExternrefTable0(ret[2]);
-            }
-            deferred2_0 = ptr1;
-            deferred2_1 = len1;
-            return getStringFromWasm0(ptr1, len1);
-        } finally {
-            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-        }
-    }
-    /**
-     * 셀 내부 문단을 이전 문단에 병합한다 (셀 내 Backspace at start).
-     *
-     * 반환값: JSON `{"ok":true,"cellParaIndex":<prev_idx>,"charOffset":<merge_point>}`
-     * @param {number} section_idx
-     * @param {number} parent_para_idx
-     * @param {number} control_idx
-     * @param {number} cell_idx
-     * @param {number} cell_para_idx
-     * @returns {string}
-     */
-    mergeParagraphInCell(section_idx, parent_para_idx, control_idx, cell_idx, cell_para_idx) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const ret = wasm.hwpdocument_mergeParagraphInCell(this.__wbg_ptr, section_idx, parent_para_idx, control_idx, cell_idx, cell_para_idx);
-            var ptr1 = ret[0];
-            var len1 = ret[1];
-            if (ret[3]) {
-                ptr1 = 0; len1 = 0;
-                throw takeFromExternrefTable0(ret[2]);
-            }
-            deferred2_0 = ptr1;
-            deferred2_1 = len1;
-            return getStringFromWasm0(ptr1, len1);
-        } finally {
-            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-        }
-    }
-    /**
-     * @param {number} section_idx
-     * @param {number} parent_para_idx
-     * @param {string} path_json
-     * @returns {string}
-     */
-    mergeParagraphInCellByPath(section_idx, parent_para_idx, path_json) {
+    mergeParagraph(section_idx, para_idx, split_meta) {
         let deferred3_0;
         let deferred3_1;
         try {
-            const ptr0 = passStringToWasm0(path_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.hwpdocument_mergeParagraphInCellByPath(this.__wbg_ptr, section_idx, parent_para_idx, ptr0, len0);
+            var ptr0 = isLikeNone(split_meta) ? 0 : passStringToWasm0(split_meta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.hwpdocument_mergeParagraph(this.__wbg_ptr, section_idx, para_idx, ptr0, len0);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -8258,6 +8228,67 @@ export class HwpDocument {
             return getStringFromWasm0(ptr2, len2);
         } finally {
             wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * 셀 내부 문단을 이전 문단에 병합한다 (셀 내 Backspace at start).
+     *
+     * 반환값: JSON `{"ok":true,"cellParaIndex":<prev_idx>,"charOffset":<merge_point>}`
+     * @param {number} section_idx
+     * @param {number} parent_para_idx
+     * @param {number} control_idx
+     * @param {number} cell_idx
+     * @param {number} cell_para_idx
+     * @param {string | null} [split_meta]
+     * @returns {string}
+     */
+    mergeParagraphInCell(section_idx, parent_para_idx, control_idx, cell_idx, cell_para_idx, split_meta) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            var ptr0 = isLikeNone(split_meta) ? 0 : passStringToWasm0(split_meta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len0 = WASM_VECTOR_LEN;
+            const ret = wasm.hwpdocument_mergeParagraphInCell(this.__wbg_ptr, section_idx, parent_para_idx, control_idx, cell_idx, cell_para_idx, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * @param {number} section_idx
+     * @param {number} parent_para_idx
+     * @param {string} path_json
+     * @param {string | null} [split_meta]
+     * @returns {string}
+     */
+    mergeParagraphInCellByPath(section_idx, parent_para_idx, path_json, split_meta) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            const ptr0 = passStringToWasm0(path_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            var ptr1 = isLikeNone(split_meta) ? 0 : passStringToWasm0(split_meta, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var len1 = WASM_VECTOR_LEN;
+            const ret = wasm.hwpdocument_mergeParagraphInCellByPath(this.__wbg_ptr, section_idx, parent_para_idx, ptr0, len0, ptr1, len1);
+            var ptr3 = ret[0];
+            var len3 = ret[1];
+            if (ret[3]) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
         }
     }
     /**
@@ -10069,15 +10100,16 @@ export class HwpDocument {
      * @param {boolean} forward
      * @param {boolean} case_sensitive
      * @param {boolean | null} [include_cells]
+     * @param {number | null} [from_control]
      * @returns {string}
      */
-    searchText(query, from_sec, from_para, from_char, forward, case_sensitive, include_cells) {
+    searchText(query, from_sec, from_para, from_char, forward, case_sensitive, include_cells, from_control) {
         let deferred3_0;
         let deferred3_1;
         try {
             const ptr0 = passStringToWasm0(query, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.hwpdocument_searchText(this.__wbg_ptr, ptr0, len0, from_sec, from_para, from_char, forward, case_sensitive, isLikeNone(include_cells) ? 0xFFFFFF : include_cells ? 1 : 0);
+            const ret = wasm.hwpdocument_searchText(this.__wbg_ptr, ptr0, len0, from_sec, from_para, from_char, forward, case_sensitive, isLikeNone(include_cells) ? 0xFFFFFF : include_cells ? 1 : 0, isLikeNone(from_control) ? Number.MAX_SAFE_INTEGER : (from_control) >>> 0);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {

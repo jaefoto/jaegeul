@@ -21,11 +21,12 @@ export function NumberCombo({ label, value, unit, min, max, step, choices, onCha
     return () => { toolbar?.removeEventListener('scroll', dismiss); window.removeEventListener('resize', dismiss); };
   }, [open]);
   const draftNumber = draft.trim() ? Number(draft) : NaN;
-  const commit = (candidate: number) => {
+  const commit = (candidate: number, chosen = false) => {
     setOpen(false);
     if (Number.isFinite(candidate) && candidate >= min && candidate <= max && (!validate || validate(candidate))) {
       setDraft(display(candidate));
-      if (candidate !== value || candidate !== draftNumber) onChange(candidate);
+      // The shown value may describe only the first of several selected formats.
+      if (chosen || candidate !== value || candidate !== draftNumber) onChange(candidate);
     } else setDraft(display(value));
   };
   return <div className="number-combo" data-control={label}>
@@ -44,6 +45,6 @@ export function NumberCombo({ label, value, unit, min, max, step, choices, onCha
       const next = Math.min(max, Math.max(min, +(base + step * direction).toFixed(8)));
       if (next !== base) commit(next);
     }}><svg aria-hidden="true" viewBox="0 0 12 7" width="12" height="7"><path d={direction === 1 ? 'M1 6L6 1L11 6' : 'M1 1L6 6L11 1'} fill="none" stroke="currentColor" strokeWidth="1.1"/></svg></button>)}</span>
-    {open && <div className="number-options" style={{ top: input.current?.getBoundingClientRect().bottom, left: input.current?.getBoundingClientRect().left }} role="listbox" aria-label={`${label} 값`}>{choices.map(choice => <button key={choice} role="option" aria-selected={value === choice} onMouseDown={event => event.preventDefault()} onClick={() => commit(choice)}>{display(choice)} {unit}</button>)}</div>}
+    {open && <div className="number-options" style={{ top: input.current?.getBoundingClientRect().bottom, left: input.current?.getBoundingClientRect().left }} role="listbox" aria-label={`${label} 값`}>{choices.map(choice => <button key={choice} role="option" aria-selected={value === choice} onMouseDown={event => event.preventDefault()} onClick={() => commit(choice, true)}>{display(choice)} {unit}</button>)}</div>}
   </div>;
 }

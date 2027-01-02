@@ -33,7 +33,7 @@ async function waitPaint(frame){
 try{
  app=await _electron.launch({cwd:root,executablePath,args:['--user-data-dir='+sandbox],env,timeout:120000});
  applicationProcess=app.process();
- await app.evaluate(({BrowserWindow})=>{for(const w of BrowserWindow.getAllWindows()){w.setFocusable(false);w.setOpacity(0);w.webContents.setBackgroundThrottling(false);}});
+ await app.evaluate(({BrowserWindow})=>{for(const w of BrowserWindow.getAllWindows()){w.setFocusable(false);w.setOpacity(0); w.setIgnoreMouseEvents(true);w.webContents.setBackgroundThrottling(false);}});
  const page=await app.firstWindow();
  await page.context().addInitScript(()=>{window.print=()=>{
   window.__verificationPrintCalls=(window.__verificationPrintCalls||0)+1;

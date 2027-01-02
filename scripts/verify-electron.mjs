@@ -75,6 +75,7 @@ try {
     win.setFocusable(false);
     win.blur();
     win.setOpacity(0);
+    win.setIgnoreMouseEvents(true); // 투명한 창이 사용자의 클릭을 받으면 커서가 옮겨져 시험이 틀어진다
   });
   await expect(page.locator('.rhwp-area iframe')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.rhwp-area iframe')).toBeVisible();

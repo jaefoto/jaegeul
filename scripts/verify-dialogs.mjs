@@ -72,7 +72,7 @@ async function check(name, { source = 'samples/04-multiple-paragraphs.hwpx', can
   }
 }
 try {
-  await app.evaluate(({ app, BrowserWindow }) => { app.dock?.hide(); for (const w of BrowserWindow.getAllWindows()) { w.setFocusable(false); w.webContents.focus = () => {}; w.setOpacity(0); w.webContents.setBackgroundThrottling(false); } });
+  await app.evaluate(({ app, BrowserWindow }) => { app.dock?.hide(); for (const w of BrowserWindow.getAllWindows()) { w.setFocusable(false); w.webContents.focus = () => {}; w.setOpacity(0); w.setIgnoreMouseEvents(true); w.webContents.setBackgroundThrottling(false); } });
   page = await app.firstWindow(); page.setDefaultTimeout(8000); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await expect.poll(() => page.evaluate(async () => (await window.hancraft.licenseStatus?.())?.status ?? 'active'), { timeout: 120000 }).toBe('active');
   const dialog = title => frame.locator('.dialog-wrap, .find-dialog').filter({ hasText: title });
